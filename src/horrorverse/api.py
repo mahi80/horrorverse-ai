@@ -649,6 +649,8 @@ def render_approved_project(
         "duration_seconds": result.duration_seconds,
         "width": result.width,
         "height": result.height,
+        "caption_language": "en",
+        "subtitle_path": subtitle_path.as_posix(),
     }
 
 @app.get("/api/v1/projects/{project_id}/exports/{filename}")
@@ -705,7 +707,11 @@ def render_project_social_teaser(
             / "exports"
             / "social-teaser.mp4"
         )
-        subtitle_path = output_path.with_suffix(".hi.srt")
+        subtitle_path = output_path.with_suffix(".en.srt")
+        caption_provider = OllamaStoryProvider(
+            model=settings.ollama_model,
+            base_url=settings.ollama_base_url,
+        )
         write_social_teaser_captions(
             db,
             project_id=project_id,
@@ -713,6 +719,7 @@ def render_project_social_teaser(
             output_path=subtitle_path,
             story=story,
             max_duration_seconds=payload.max_duration_seconds,
+            caption_translator=caption_provider.translate_captions_to_english,
         )
         result = render_social_teaser(
             db,
@@ -726,6 +733,8 @@ def render_project_social_teaser(
         )
     except AssetPipelineError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except OllamaError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except (ValidationError, RenderError, ValueError, FileNotFoundError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {
