@@ -34,8 +34,10 @@ from horrorverse.schemas import (
     SceneRead,
     SceneUpdate,
     SocialCampaignPreviewRequest,
+    SocialTeaserRenderRequest,
 )
 from horrorverse.social_campaign import build_social_campaign
+from horrorverse.social_teaser import render_social_teaser
 from horrorverse.story import StoryPackage
 
 app = FastAPI(title=settings.app_name, version="0.2.0")
@@ -375,3 +377,43 @@ def preview_social_campaign(payload: SocialCampaignPreviewRequest):
     except (ValidationError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return campaign.model_dump(mode="json")
+
+
+@app.post("/api/v1/projects/{project_id}/render-social-teaser")
+def render_project_social_teaser(
+    project_id: int,
+    payload: SocialTeaserRenderRequest,
+    db: DbSession,
+):
+    """Render a 9:16 teaser from approved pre-payoff assets only."""
+    _require_project(db, project_id)
+    try:
+        story = StoryPackage.model_validate(payload.story_package)
+        output_path = (
+            settings.output_dir
+            / "projects"
+            / str(project_id)
+            / "exports"
+            / "social-teaser.mp4"
+        )
+        result = render_social_teaser(
+            db,
+            project_id=project_id,
+            asset_root=settings.output_dir,
+            output_path=output_path,
+            story=story,
+            max_duration_seconds=payload.max_duration_seconds,
+            fps=payload.fps,
+        )
+    except AssetPipelineError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except (ValidationError, RenderError, ValueError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "status": "rendered",
+        "project_id": project_id,
+        "output_path": result.output_path.as_posix(),
+        "duration_seconds": result.duration_seconds,
+        "width": result.width,
+        "height": result.height,
+    }
