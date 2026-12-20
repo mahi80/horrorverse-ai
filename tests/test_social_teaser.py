@@ -3,6 +3,7 @@ import hashlib
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+from test_story import _valid_package
 
 from test_story import _valid_package
 

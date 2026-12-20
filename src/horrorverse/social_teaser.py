@@ -28,9 +28,6 @@ def build_social_teaser_timeline(
     payoff_scenes = {
         beat.payoff_scene for beat in story.narrative_quality.suspense_beats
     }
-    setup_scenes = {
-        beat.scene_number for beat in story.narrative_quality.suspense_beats
-    }
     scene_rows = list(
         db.scalars(
             select(SceneRecord)
@@ -41,11 +38,12 @@ def build_social_teaser_timeline(
     if not scene_rows:
         raise AssetPipelineError("Project has no scenes for a social teaser")
 
-    if setup_scenes:
+    if payoff_scenes:
+        first_payoff = min(payoff_scenes)
         eligible = [
             scene for scene in scene_rows
             if scene.sequence_number not in payoff_scenes
-            and scene.sequence_number <= max(setup_scenes)
+            and scene.sequence_number < first_payoff
         ]
     else:
         # Without an explicit suspense map, protect the final scene from spoilers.
