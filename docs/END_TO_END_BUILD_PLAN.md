@@ -492,3 +492,6 @@ For each phase:
 
 
 - 2026-12-20: Added a project-scoped export playback endpoint restricted to known MP4/SRT filenames and a dashboard video player for the rendered YouTube master and vertical teaser. Added path-traversal/allowlist tests. The local dashboard can now preview the generated outputs without opening the filesystem manually.
+
+
+- 2026-12-20: Added docs/WSL_ACCEPTANCE_CHECKLIST.md for the target Ubuntu/WSL operator. It covers clean CI/local checks, Ollama story generation, ComfyUI checkpoint/workflow setup, Piper Hindi voice verification, approval gates, 16:9/9:16 playback and FFprobe evidence, and social account readiness without exposing secrets. This is the handoff needed for real GPU/model acceptance; no local inference or WSL browser run is claimed by the GitHub-only work.
