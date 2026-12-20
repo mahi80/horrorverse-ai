@@ -292,6 +292,8 @@ def test_project_narration_is_persisted_pending_review(client, tmp_path, monkeyp
 
     from test_story import _valid_package
 
+    from horrorverse.story import StoryPackage
+
     project_response = client.post(
         "/api/v1/projects",
         json={
@@ -372,8 +374,6 @@ def test_local_story_generation_persists_story_characters_and_scenes(
             assert "night guard" in premise
             assert target_minutes == 10
             assert language == "hi"
-            from horrorverse.story import StoryPackage
-
             return StoryPackage.model_validate(_valid_package())
 
     with patch("horrorverse.api.OllamaStoryProvider", FakeOllama):
