@@ -5,6 +5,7 @@ import subprocess
 
 import pytest
 
+from horrorverse.audio import AudioSegment, mix_scene_audio
 from horrorverse.ffmpeg import FFmpegRenderer, RenderScene
 from horrorverse.multilingual import SubtitleCue, mux_bilingual_mp4, write_srt
 
@@ -98,3 +99,38 @@ def test_vertical_teaser_renders_portrait_video(tmp_path):
     assert (result.width, result.height) == (1080, 1920)
     assert (video["width"], video["height"]) == (1080, 1920)
     assert 0.8 <= result.duration_seconds <= 1.3
+
+
+
+def test_crossfade_render_produces_expected_overlapped_duration(tmp_path):
+    image, _, _ = _make_fixture_media(tmp_path)
+    output = tmp_path / "crossfade.mp4"
+    result = FFmpegRenderer().render(
+        [RenderScene(image, 1.0), RenderScene(image, 1.0)],
+        output,
+        width=320,
+        height=240,
+        fps=12,
+        crf=30,
+        transition_seconds=0.2,
+    )
+    assert 1.65 <= result.duration_seconds <= 1.95
+    streams = _probe(output)["streams"]
+    assert any(stream["codec_type"] == "video" for stream in streams)
+
+
+def test_scene_audio_mix_produces_playable_timed_track(tmp_path):
+    _, hindi_audio, english_audio = _make_fixture_media(tmp_path)
+    output = mix_scene_audio(
+        [
+            AudioSegment(hindi_audio, 0.0, 1.0, 0.8),
+            AudioSegment(english_audio, 1.2, 1.0, 0.6),
+        ],
+        tmp_path / "scene-mix.m4a",
+        total_duration_seconds=2.5,
+        soundtrack=hindi_audio,
+        soundtrack_volume=0.1,
+    )
+    metadata = _probe(output)
+    assert 2.3 <= float(metadata["format"]["duration"]) <= 2.8
+    assert any(stream["codec_type"] == "audio" for stream in metadata["streams"])
