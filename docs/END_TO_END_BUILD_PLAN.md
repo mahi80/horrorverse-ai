@@ -477,3 +477,6 @@ For each phase:
 
 
 - 2026-12-20: Added a final three-second Hindi YouTube CTA caption to the vertical teaser and tests to ensure it does not overlap narration captions or reveal suspense payoffs. The same teaser master can be reused on Shorts, Facebook Reels and Instagram Reels; platform-specific post copy continues to direct Instagram viewers to the bio link and Facebook/Shorts viewers to the canonical YouTube episode.
+
+
+- 2026-12-20: Extended the vertical teaser renderer to include the project's latest approved narration track when one exists. The same FFmpeg pass now burns Hindi captions and mixes narration into the social teaser; if a narration asset exists but is pending or checksum-modified, the teaser render fails closed. Added real FFmpeg playback coverage for a captioned portrait MP4 with audio and an approval-gate test. CI must validate this increment; actual Piper voice quality and target WSL playback remain pending.
