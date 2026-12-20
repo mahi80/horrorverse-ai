@@ -37,7 +37,7 @@ from horrorverse.schemas import (
     SocialTeaserRenderRequest,
 )
 from horrorverse.social_campaign import build_social_campaign
-from horrorverse.social_teaser import render_social_teaser
+from horrorverse.social_teaser import render_social_teaser, write_social_teaser_captions
 from horrorverse.story import StoryPackage
 
 app = FastAPI(title=settings.app_name, version="0.2.0")
@@ -396,6 +396,15 @@ def render_project_social_teaser(
             / "exports"
             / "social-teaser.mp4"
         )
+        subtitle_path = output_path.with_suffix(".hi.srt")
+        write_social_teaser_captions(
+            db,
+            project_id=project_id,
+            asset_root=settings.output_dir,
+            output_path=subtitle_path,
+            story=story,
+            max_duration_seconds=payload.max_duration_seconds,
+        )
         result = render_social_teaser(
             db,
             project_id=project_id,
@@ -404,6 +413,7 @@ def render_project_social_teaser(
             story=story,
             max_duration_seconds=payload.max_duration_seconds,
             fps=payload.fps,
+            subtitle_path=subtitle_path,
         )
     except AssetPipelineError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
