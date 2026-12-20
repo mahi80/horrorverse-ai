@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8000
     output_dir: Path = Path("outputs")
+    comfyui_output_dir: Path = Path.home() / "ComfyUI" / "output"
     max_upload_mb: int = 100
     database_url: str = "postgresql+psycopg://localhost/horrorverse"
 
