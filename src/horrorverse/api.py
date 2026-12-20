@@ -1,7 +1,9 @@
+from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Response, status
+from fastapi.responses import FileResponse
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
@@ -69,6 +71,12 @@ def _validate_story_matches_project(db: Session, project_id: int, story: StoryPa
         for story_scene, stored_scene in zip(story.scenes, stored_scenes, strict=True)
     ):
         raise ValueError("Story package scene durations must match the project's saved timeline")
+
+
+@app.get("/", include_in_schema=False)
+def studio_home():
+    """Serve the local-first studio dashboard."""
+    return FileResponse(Path(__file__).parent / "static" / "index.html")
 
 
 @app.get("/health")
