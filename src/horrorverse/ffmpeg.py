@@ -180,7 +180,7 @@ class FFmpegRenderer:
                 subtitle_file = subtitle_file.replace(character, "\\" + character)
             filters.append(
                 f"[vout]subtitles=filename='{subtitle_file}':"
-                "force_style='FontName=DejaVu Sans,FontSize=22,"
+                "force_style='FontName=Noto Sans Devanagari,FontSize=22,"
                 "PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,"
                 "BorderStyle=1,Outline=2,Shadow=1,Alignment=2,MarginV=110'[vsub]"
             )
