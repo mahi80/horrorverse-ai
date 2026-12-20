@@ -180,3 +180,36 @@ def test_story_package_approval_gates_visual_asset_import(asset_db):
     review_asset(session, story_asset, approved=True, reviewer="Director")
     imported = _import(session, project_id, scene_id, root / "managed", output)
     assert imported.metadata_json["review_status"] == "pending"
+
+
+
+def test_newest_story_package_must_be_approved_even_if_older_package_was_approved(asset_db):
+    session, project_id, _scene_id, _root = asset_db
+    older = AssetRecord(
+        project_id=project_id,
+        scene_id=None,
+        asset_type="story_package",
+        relative_path="story/story-v1.json",
+        checksum="old-checksum",
+        metadata_json={"review_status": "approved"},
+    )
+    newer = AssetRecord(
+        project_id=project_id,
+        scene_id=None,
+        asset_type="story_package",
+        relative_path="story/story-v2.json",
+        checksum="new-checksum",
+        metadata_json={"review_status": "pending"},
+    )
+    session.add_all([older, newer])
+    session.commit()
+
+    with pytest.raises(AssetPipelineError, match="Latest story package must be approved"):
+        from horrorverse.asset_pipeline import ensure_story_approved
+
+        ensure_story_approved(session, project_id)
+
+    review_asset(session, newer, approved=True, reviewer="Director")
+    from horrorverse.asset_pipeline import ensure_story_approved
+
+    ensure_story_approved(session, project_id)
