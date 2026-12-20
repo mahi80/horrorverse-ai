@@ -419,7 +419,7 @@ For each phase:
 
 **Action requested from the WSL/parallel coding agent:** Pull and validate the latest `main` before further feature work. This handoff covers immutable story-revision and approval-gate hardening.
 
-Expected current `main` commit: `ab8f81cb6aa592c8e761ad69dfab93e3b4dae956`.
+Expected current `main` commit: `d7accca81a9c4c05d5c2736a562d0ef7bdd25297`.
 
 Run on the target Ubuntu 24.04 WSL machine:
 
@@ -446,6 +446,8 @@ pytest -q tests/test_asset_pipeline.py
 
 Report the exact checked-out SHA, Ruff result, full pytest count, targeted test result, and any failure with sanitized logs. Do not include `.env`, credentials, access tokens, model weights, or generated media. If the checked-out SHA differs from the expected SHA, report it before changing files. Do not mark any phase VERIFIED based on CI alone; update phase status only after relevant workstation acceptance checks pass.
 
+
+**CI feedback before WSL handoff:** GitHub Actions run #324 on `ab8f81c` passed Ruff but found one regression-test assertion mismatch (116 passed, 1 failed). The production gate behaved as intended; its error message was clarified to preserve the existing public error phrase while also identifying the latest revision. The WSL agent must validate the updated SHA above, not the earlier commit.
 ## 15. Changelog
 
 - 2026-12-20: Initial end-to-end delivery plan created from the current repository and Ubuntu diagnostic baseline.
