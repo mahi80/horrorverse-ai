@@ -471,3 +471,6 @@ For each phase:
 
 
 - 2026-12-20: Connected narration to project production. Added immutable, checksum-verified `narration_track` assets with pending/approved review state. `POST /api/v1/projects/{project_id}/voice/render-narration` synthesizes a story's scene narration, imports the mixed track into managed project storage, and leaves it pending review. The existing asset review endpoint can approve it; `POST /api/v1/projects/{project_id}/render-approved` now includes the latest approved narration track in the episode MP4 and fails closed if a narration asset exists but none is approved or its checksum has changed. FFmpeg mixes narration separately from background music so Fear Engine ducking applies only to music. Added asset lifecycle and real FFmpeg mix tests. Actual Piper voice rendering and WSL acceptance remain blocked until a local licensed voice is configured.
+
+
+- 2026-12-20: Added project/story consistency checks before narration and teaser generation. The supplied structured script must match the project's saved scene sequence and exact scene durations; mismatched story packages are rejected rather than attaching narration/captions to unrelated project assets. Updated tests and workflow documentation. CI is running for this increment; WSL/Piper model acceptance remains pending.
