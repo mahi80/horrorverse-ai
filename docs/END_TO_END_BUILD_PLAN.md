@@ -462,3 +462,6 @@ For each phase:
 
 
 - 2026-12-20: Started Phase 5 with a local Piper TTS adapter. It accepts an explicitly configured local ONNX voice and its matching JSON config, writes WAV narration through a no-shell subprocess call, bounds text input, validates RIFF output and never downloads models. Added mocked tests for missing assets, invalid input, command invocation and process errors. No voice model has been selected or installed, and no Hindi pronunciation/voice quality, CUDA inference, timing or commercial license has been verified. Phase 5 remains IN PROGRESS.
+
+
+- 2026-12-20: Exposed the local Piper adapter through `POST /api/v1/voice/preview`. The endpoint requires explicit local `PIPER_MODEL_PATH` configuration and returns a local WAV path; it fails closed with 503 when no voice is configured. Added `.env.example` keys and API tests for unconfigured/configured states. This is a one-segment preview only: it does not yet persist scene narration assets, provide voice selection UI, batch-synthesize dialogue, or mix narration into episode/teaser timelines.
