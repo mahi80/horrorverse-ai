@@ -53,6 +53,7 @@ class FFmpegRenderer:
         soundtrack: Path | None = None,
         crf: int = 20,
         fit_mode: str = "contain",
+        transition_seconds: float = 0.0,
     ) -> RenderResult:
         if not scenes:
             raise ValueError("At least one scene is required")
@@ -64,6 +65,12 @@ class FFmpegRenderer:
             raise ValueError("crf must be between 0 and 51")
         if fit_mode not in {"contain", "cover"}:
             raise ValueError("fit_mode must be 'contain' or 'cover'")
+        if transition_seconds < 0:
+            raise ValueError("transition_seconds cannot be negative")
+        if transition_seconds and len(scenes) < 2:
+            raise ValueError("Transitions require at least two scenes")
+        if transition_seconds and any(transition_seconds >= scene.duration_seconds for scene in scenes):
+            raise ValueError("transition_seconds must be shorter than every scene")
         for scene in scenes:
             if scene.duration_seconds <= 0:
                 raise ValueError("Scene duration must be positive")
@@ -106,7 +113,21 @@ class FFmpegRenderer:
                 f"setsar=1,fps={fps},format=yuv420p[v{index}]"
             )
             labels.append(f"[v{index}]")
-        filters.append("".join(labels) + f"concat=n={len(scenes)}:v=1:a=0[vout]")
+        if transition_seconds:
+            previous = labels[0]
+            elapsed = scenes[0].duration_seconds
+            for index in range(1, len(scenes)):
+                output_label = f"[xfade{index}]"
+                offset = elapsed - transition_seconds * index
+                filters.append(
+                    f"{previous}{labels[index]}xfade=transition=fade:"
+                    f"duration={transition_seconds}:offset={offset}{output_label}"
+                )
+                previous = output_label
+                elapsed += scenes[index].duration_seconds
+            filters.append(f"{previous}null[vout]")
+        else:
+            filters.append("".join(labels) + f"concat=n={len(scenes)}:v=1:a=0[vout]")
         if soundtrack is not None:
             command += ["-i", str(soundtrack.resolve())]
         command += ["-filter_complex", ";".join(filters), "-map", "[vout]"]
