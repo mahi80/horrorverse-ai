@@ -16,9 +16,11 @@ from horrorverse.asset_pipeline import (
     import_comfyui_image,
     review_asset,
 )
+from horrorverse.comfyui import ComfyUIClient, ComfyUIError
 from horrorverse.config import settings
 from horrorverse.database import check_database_connection, get_db
 from horrorverse.fear_engine import MobilePlaybackControls, mobile_playback_config
+from horrorverse.fear_visuals import FearVisualError, FearVisualGenerator
 from horrorverse.ffmpeg import FFmpegRenderer, RenderError
 from horrorverse.models import AssetRecord, ProjectRecord
 from horrorverse.narration import NarrationError, render_story_narration
@@ -318,6 +320,88 @@ def import_comfyui_asset(
         )
     except AssetPipelineError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/projects/{project_id}/scenes/{scene_id}/generate-visual")
+def generate_scene_visual(project_id: int, scene_id: int, db: DbSession):
+    """Queue a continuity-aware Fear Engine still image in local ComfyUI."""
+    project = _require_project(db, project_id)
+    ensure_story_approved(db, project_id)
+    if settings.comfyui_workflow_path is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Configure COMFYUI_WORKFLOW_PATH with an exported API-format workflow",
+        )
+    stored = get_project_story_package(
+        db, project_id=project_id, asset_root=settings.output_dir
+    )
+    if stored is None:
+        raise HTTPException(status_code=409, detail="Generate and approve a story package first")
+    story, _asset = stored
+    scene_record = repository.get_scene(db, project_id, scene_id)
+    if scene_record is None:
+        raise HTTPException(status_code=404, detail="Scene not found")
+    story_scene = next(
+        (scene for scene in story.scenes if scene.scene_number == scene_record.sequence_number),
+        None,
+    )
+    if story_scene is None:
+        raise HTTPException(status_code=409, detail="Saved scene is not present in the story package")
+    fear_beat = next(
+        (beat for beat in story.fear_profile.beats if beat.scene_number == story_scene.scene_number),
+        None,
+    )
+    if fear_beat is None:
+        raise HTTPException(status_code=409, detail="This scene has no planned Fear Engine visual beat")
+    try:
+        prompt_id = FearVisualGenerator(
+            ComfyUIClient(base_url=settings.comfyui_base_url)
+        ).submit(
+            settings.comfyui_workflow_path,
+            fear_beat,
+            story_scene,
+            story.characters,
+            visual_style=project.visual_style,
+        )
+    except (FearVisualError, ComfyUIError, FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"status": "queued", "project_id": project_id, "scene_id": scene_id, "prompt_id": prompt_id}
+
+
+@app.post(
+    "/api/v1/projects/{project_id}/scenes/{scene_id}/import-fear-visual/{prompt_id}",
+    response_model=AssetRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def import_finished_fear_visual(
+    project_id: int, scene_id: int, prompt_id: str, db: DbSession
+):
+    """Import the first completed ComfyUI image as a pending-review project asset."""
+    _require_project(db, project_id)
+    ensure_story_approved(db, project_id)
+    try:
+        result = FearVisualGenerator(
+            ComfyUIClient(base_url=settings.comfyui_base_url)
+        ).result(prompt_id)
+        if not result["images"]:
+            raise HTTPException(status_code=409, detail="ComfyUI job has no output image yet")
+        image = result["images"][0]
+        return import_comfyui_image(
+            db,
+            project_id=project_id,
+            scene_id=scene_id,
+            filename=image["filename"],
+            subfolder=image["subfolder"],
+            source_type=image["type"],
+            prompt_id=prompt_id,
+            comfyui_output_dir=settings.comfyui_output_dir,
+            asset_root=settings.output_dir,
+            generation_metadata={"workflow": settings.comfyui_workflow_path.name if settings.comfyui_workflow_path else None},
+        )
+    except HTTPException:
+        raise
+    except (AssetPipelineError, FearVisualError, ComfyUIError, FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @app.get(
