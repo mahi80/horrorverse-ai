@@ -544,6 +544,7 @@ def render_project_narration(
         )
     try:
         story = StoryPackage.model_validate(payload.story_package)
+        _validate_story_matches_project(db, project_id, story)
         render_id = uuid4().hex
         render_dir = settings.output_dir / "previews" / "narration" / render_id
         output_path = settings.output_dir / "previews" / f"story-narration-{render_id}.m4a"
