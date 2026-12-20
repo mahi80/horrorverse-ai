@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     comfyui_output_dir: Path = Path.home() / "ComfyUI" / "output"
     piper_executable: str = "piper"
     piper_model_path: Path | None = None
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "llama3.1:8b"
     max_upload_mb: int = 100
     database_url: str = "postgresql+psycopg://localhost/horrorverse"
 
