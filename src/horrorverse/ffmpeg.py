@@ -176,10 +176,10 @@ class FFmpegRenderer:
                 "BorderStyle=1,Outline=2,Shadow=1,Alignment=2,MarginV=110'[vsub]"
             )
             video_label = "[vsub]"
-        command += ["-filter_complex", ";".join(filters), "-map", video_label]
+        narration_index = None
         if narration_track is not None:
-            narration_index = len(scenes) + (1 if soundtrack is not None else 0)
             command += ["-i", str(narration_track.resolve())]
+            narration_index = len(scenes) + (1 if soundtrack is not None else 0)
             filters.append(f"[{narration_index}:a]volume=1[narration]")
             if soundtrack is not None:
                 filters.append(
@@ -188,8 +188,8 @@ class FFmpegRenderer:
                 )
             else:
                 filters.append("[narration]anull[aout]")
-            # Rebuild the filter graph after adding the narration input.
-            command[command.index("-filter_complex") + 1] = ";".join(filters)
+        command += ["-filter_complex", ";".join(filters), "-map", video_label]
+        if narration_index is not None:
             command += ["-map", "[aout]", "-c:a", "aac", "-b:a", "192k", "-shortest"]
         elif soundtrack is not None:
             command += ["-map", audio_label if fear_beats else f"{len(scenes)}:a:0",
