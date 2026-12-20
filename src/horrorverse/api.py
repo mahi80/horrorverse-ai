@@ -4,11 +4,20 @@ from fastapi import Depends, FastAPI, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from horrorverse import repository
+from horrorverse.asset_pipeline import (
+    AssetPipelineError,
+    approved_scene_timeline,
+    import_comfyui_image,
+    review_asset,
+)
 from horrorverse.config import settings
 from horrorverse.database import check_database_connection, get_db
 from horrorverse.fear_engine import MobilePlaybackControls, mobile_playback_config
 from horrorverse.models import ProjectRecord
 from horrorverse.schemas import (
+    AssetRead,
+    AssetReviewRequest,
+    ComfyUIAssetImport,
     CharacterCreate,
     CharacterRead,
     CharacterUpdate,
@@ -228,3 +237,82 @@ def playback_safety_defaults() -> dict:
 def playback_preferences(payload: MobilePlaybackControls) -> dict:
     """Validate and return viewer-selected mobile playback preferences."""
     return mobile_playback_config(payload)
+
+@app.post(
+    "/api/v1/projects/{project_id}/assets/import-comfyui",
+    response_model=AssetRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def import_comfyui_asset(
+    project_id: int, payload: ComfyUIAssetImport, db: DbSession
+):
+    _require_project(db, project_id)
+    try:
+        return import_comfyui_image(
+            db,
+            project_id=project_id,
+            scene_id=payload.scene_id,
+            filename=payload.filename,
+            subfolder=payload.subfolder,
+            source_type=payload.source_type,
+            prompt_id=payload.prompt_id,
+            comfyui_output_dir=settings.comfyui_output_dir,
+            asset_root=settings.output_dir,
+            generation_metadata=payload.generation_metadata,
+        )
+    except AssetPipelineError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get(
+    "/api/v1/projects/{project_id}/assets",
+    response_model=list[AssetRead],
+)
+def list_project_assets(project_id: int, db: DbSession):
+    _require_project(db, project_id)
+    return repository.list_project_assets(db, project_id)
+
+
+@app.patch(
+    "/api/v1/projects/{project_id}/assets/{asset_id}/review",
+    response_model=AssetRead,
+)
+def review_project_asset(
+    project_id: int,
+    asset_id: int,
+    payload: AssetReviewRequest,
+    db: DbSession,
+):
+    asset = repository.get_project_asset(db, project_id, asset_id)
+    if asset is None:
+        raise HTTPException(status_code=404, detail="Asset not found")
+    try:
+        return review_asset(
+            db,
+            asset,
+            approved=payload.approved,
+            reviewer=payload.reviewer,
+            notes=payload.notes,
+        )
+    except AssetPipelineError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/projects/{project_id}/render-timeline")
+def get_approved_render_timeline(project_id: int, db: DbSession):
+    _require_project(db, project_id)
+    try:
+        scenes = approved_scene_timeline(
+            db, project_id=project_id, asset_root=settings.output_dir
+        )
+    except AssetPipelineError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return [
+        {
+            "scene_index": index,
+            "media_path": scene.media_path.as_posix(),
+            "duration_seconds": scene.duration_seconds,
+        }
+        for index, scene in enumerate(scenes, start=1)
+    ]
+\n
