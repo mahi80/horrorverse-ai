@@ -180,6 +180,12 @@ class ApprovedRenderRequest(BaseModel):
 
 
 
+class SocialTeaserRenderRequest(BaseModel):
+    story_package: dict[str, Any]
+    max_duration_seconds: int = Field(default=30, ge=15, le=60)
+    fps: int = Field(default=30, ge=1, le=60)
+
+
 class SocialCampaignPreviewRequest(BaseModel):
     story_package: dict[str, Any]
     canonical_episode_url: str = Field(min_length=12, max_length=500)
