@@ -63,6 +63,22 @@ class ComfyUIClient:
             raise ComfyUIError("ComfyUI did not return a prompt_id")
         return prompt_id
 
+
+    def submit_workflow_payload(
+        self, workflow: dict, client_id: str | None = None
+    ) -> str:
+        """Submit an already loaded API-format workflow without writing a temp file."""
+        if not isinstance(workflow, dict) or not workflow:
+            raise ValueError("ComfyUI workflow must be a non-empty JSON object")
+        payload = {"prompt": workflow}
+        if client_id:
+            payload["client_id"] = client_id
+        result = self._request("/prompt", payload)
+        prompt_id = result.get("prompt_id")
+        if not isinstance(prompt_id, str) or not prompt_id:
+            raise ComfyUIError("ComfyUI did not return a prompt_id")
+        return prompt_id
+
     def history(self, prompt_id: str) -> dict:
         if not prompt_id or "/" in prompt_id or ".." in prompt_id:
             raise ValueError("Invalid ComfyUI prompt_id")
