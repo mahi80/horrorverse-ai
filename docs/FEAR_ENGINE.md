@@ -79,3 +79,18 @@ actual device haptics integration remain future work.
 - Clearly label intense horror content and allow viewers to leave or reduce
   intensity at any time.
 - Test on headphones and mobile speakers at ordinary listening levels.
+
+
+## Visual scare-frame generation with ComfyUI
+
+`horrorverse.fear_visuals.FearVisualGenerator` composes a visual prompt
+from the FearBeat event, scene visual prompt, shot cue and the declared
+characters' appearance traits. It patches an exported ComfyUI API workflow
+using explicit positive/negative/seed placeholders and queues still-image
+generation. The returned history is normalized into ComfyUI image references.
+See `docs/COMFYUI_VIDEO_BACKENDS.md` for the workflow template and example.
+
+This produces a continuity-aware still frame, not a completed animated scare.
+Managed-asset ingestion, approval persistence, motion/video generation and
+automatic timeline attachment remain future work. A human must review each
+generated frame before it is used in an export.
