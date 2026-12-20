@@ -61,3 +61,14 @@ def test_piper_wraps_process_failure(tmp_path, monkeypatch):
         pytest.raises(TTSError, match="bad model"),
     ):
         provider.synthesize("नमस्ते", tmp_path / "speech.wav")
+
+
+
+def test_piper_availability_requires_executable_and_voice_config(tmp_path, monkeypatch):
+    model = tmp_path / "voice.onnx"
+    model.write_bytes(b"model")
+    provider = PiperTTSProvider(model)
+    monkeypatch.setattr("horrorverse.tts.shutil.which", lambda _: "/usr/bin/piper")
+    assert provider.available() is False
+    Path(f"{model}.json").write_text("{}", encoding="utf-8")
+    assert provider.available() is True
