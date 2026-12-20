@@ -175,7 +175,10 @@ def update_render_job(db: Session, job: JobRecord, payload: RenderJobUpdate) -> 
     if payload.state in {"completed", "failed", "cancelled"}:
         job.finished_at = datetime.now(UTC)
     job.state = payload.state
-    job.progress_percent = 100 if payload.state == "completed" else payload.progress_percent
+    job.progress_percent = (
+        100 if payload.state == "completed"
+        else max(job.progress_percent, payload.progress_percent)
+    )
     # Keep a bounded, plain-text summary; never persist tracebacks or command secrets.
     job.error_summary = payload.error_summary if payload.state == "failed" else None
     db.commit()
