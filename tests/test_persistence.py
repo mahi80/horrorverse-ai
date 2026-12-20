@@ -9,6 +9,7 @@ from sqlalchemy.pool import StaticPool
 from horrorverse.api import app
 from horrorverse.database import get_db
 from horrorverse.models import Base
+from horrorverse.story import StoryPackage
 
 
 @pytest.fixture()
@@ -291,8 +292,6 @@ def test_project_narration_is_persisted_pending_review(client, tmp_path, monkeyp
     from unittest.mock import patch
 
     from test_story import _valid_package
-
-    from horrorverse.story import StoryPackage
 
     project_response = client.post(
         "/api/v1/projects",
