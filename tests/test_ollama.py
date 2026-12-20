@@ -50,3 +50,24 @@ def test_ollama_reports_empty_response():
         pytest.raises(OllamaError, match="empty"),
     ):
         provider.generate_script("A valid premise.", 5)
+
+
+
+def test_ollama_lists_local_models_and_checks_configured_tag():
+    provider = OllamaStoryProvider(model="llama3.1:8b")
+    with patch("horrorverse.ollama.urlopen", return_value=FakeResponse({
+        "models": [
+            {"name": "llama3.1:8b"},
+            {"name": "qwen2.5:7b"},
+        ]
+    })) as open_url:
+        assert provider.model_available()
+    assert open_url.call_args.args[0].full_url.endswith("/api/tags")
+
+
+def test_ollama_model_available_returns_false_for_missing_tag():
+    provider = OllamaStoryProvider(model="missing:latest")
+    with patch("horrorverse.ollama.urlopen", return_value=FakeResponse({
+        "models": [{"name": "llama3.1:8b"}]
+    })):
+        assert not provider.model_available()
