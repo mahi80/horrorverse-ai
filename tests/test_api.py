@@ -155,3 +155,90 @@ def test_local_studio_home_serves_dashboard():
     assert "HORRORVERSE AI" in response.text
     assert "Create project" in response.text
 
+
+
+def test_local_runtime_diagnostics_reports_provider_readiness(tmp_path, monkeypatch):
+    from horrorverse.api import settings
+
+    workflow = tmp_path / "workflow.json"
+    workflow.write_text("{}", encoding="utf-8")
+    voice = tmp_path / "hi_IN-voice.onnx"
+    voice.write_bytes(b"model")
+    (tmp_path / "hi_IN-voice.onnx.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(settings, "ollama_model", "cached-hi-model")
+    monkeypatch.setattr(settings, "comfyui_workflow_path", workflow)
+    monkeypatch.setattr(settings, "piper_model_path", voice)
+    monkeypatch.setattr("shutil.which", lambda executable: f"/usr/bin/{executable}")
+
+    class FakeOllama:
+        def __init__(self, *, model, base_url, timeout_seconds):
+            assert model == "cached-hi-model"
+            assert timeout_seconds == 5
+
+        def list_models(self):
+            return ["cached-hi-model", "other-model"]
+
+    class FakeComfyUI:
+        def __init__(self, base_url, timeout_seconds):
+            assert timeout_seconds == 3
+
+        def health(self):
+            return True
+
+    class FakePiper:
+        def __init__(self, model_path, *, executable):
+            assert model_path == voice
+
+        def available(self):
+            return True
+
+    monkeypatch.setattr("horrorverse.api.OllamaStoryProvider", FakeOllama)
+    monkeypatch.setattr("horrorverse.api.ComfyUIClient", FakeComfyUI)
+    monkeypatch.setattr("horrorverse.api.PiperTTSProvider", FakePiper)
+
+    response = client.get("/api/v1/diagnostics/local-runtime")
+    assert response.status_code == 200
+    result = response.json()
+    assert result["ollama"]["status"] == "ready"
+    assert result["ollama"]["cached_models"] == ["cached-hi-model", "other-model"]
+    assert result["comfyui"]["status"] == "ready"
+    assert result["comfyui"]["workflow_file_exists"] is True
+    assert result["piper"]["status"] == "ready"
+    assert result["media_tools"] == {
+        "ffmpeg_available": True,
+        "ffprobe_available": True,
+    }
+    assert str(tmp_path) not in response.text
+
+
+def test_local_runtime_diagnostics_distinguishes_missing_model_and_offline_services(monkeypatch):
+    from horrorverse.api import settings
+
+    monkeypatch.setattr(settings, "ollama_model", "not-cached")
+    monkeypatch.setattr(settings, "comfyui_workflow_path", None)
+    monkeypatch.setattr(settings, "piper_model_path", None)
+
+    class FakeOllama:
+        def __init__(self, **kwargs):
+            pass
+
+        def list_models(self):
+            return ["cached-model"]
+
+    class FakeComfyUI:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def health(self):
+            return False
+
+    monkeypatch.setattr("horrorverse.api.OllamaStoryProvider", FakeOllama)
+    monkeypatch.setattr("horrorverse.api.ComfyUIClient", FakeComfyUI)
+    monkeypatch.setattr("shutil.which", lambda executable: None)
+
+    response = client.get("/api/v1/diagnostics/local-runtime")
+    result = response.json()
+    assert result["ollama"]["status"] == "model_missing"
+    assert result["comfyui"]["status"] == "offline"
+    assert result["piper"]["status"] == "not_configured"
+    assert result["media_tools"]["ffmpeg_available"] is False
