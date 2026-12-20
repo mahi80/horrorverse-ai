@@ -171,7 +171,7 @@ def test_fear_beat_audio_ducking_produces_playable_episode(tmp_path):
 
 
 def test_vertical_teaser_burns_hindi_srt_captions(tmp_path):
-    image, _, _ = _make_fixture_media(tmp_path)
+    image, narration, _ = _make_fixture_media(tmp_path)
     captions = write_srt(
         [SubtitleCue(0.0, 0.9, "दरवाज़ा अपने आप खुल गया।")],
         tmp_path / "captions-hi.srt",
@@ -183,13 +183,13 @@ def test_vertical_teaser_burns_hindi_srt_captions(tmp_path):
         fps=12,
         crf=30,
         subtitle_path=captions,
+        narration_track=narration,
     )
     assert result.output_path.is_file()
     assert (result.width, result.height) == (1080, 1920)
-    assert any(
-        stream["codec_type"] == "video"
-        for stream in _probe(output)["streams"]
-    )
+    streams = _probe(output)["streams"]
+    assert any(stream["codec_type"] == "video" for stream in streams)
+    assert any(stream["codec_type"] == "audio" for stream in streams)
 
 
 
