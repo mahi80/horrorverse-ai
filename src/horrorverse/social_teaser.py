@@ -98,6 +98,64 @@ def build_social_teaser_timeline(
     return timeline
 
 
+def write_social_teaser_captions(
+    db: Session,
+    *,
+    project_id: int,
+    asset_root: Path,
+    output_path: Path,
+    story: StoryPackage,
+    max_duration_seconds: int = 30,
+) -> Path:
+    """Write timed UTF-8 Hindi captions for the same approved, spoiler-safe timeline."""
+    from horrorverse.multilingual import SubtitleCue, write_srt
+
+    # Reuse the timeline builder so captions cannot be produced for unapproved frames.
+    timeline = build_social_teaser_timeline(
+        db,
+        project_id=project_id,
+        asset_root=asset_root,
+        story=story,
+        max_duration_seconds=max_duration_seconds,
+    )
+    payoff_scenes = {
+        beat.payoff_scene for beat in story.narrative_quality.suspense_beats
+    }
+    scene_rows = list(
+        db.scalars(
+            select(SceneRecord)
+            .where(SceneRecord.project_id == project_id)
+            .order_by(SceneRecord.sequence_number)
+        ).all()
+    )
+    if payoff_scenes:
+        first_payoff = min(payoff_scenes)
+        eligible = [
+            scene for scene in scene_rows
+            if scene.sequence_number not in payoff_scenes
+            and scene.sequence_number < first_payoff
+        ]
+    else:
+        eligible = scene_rows[:-1]
+
+    cues = []
+    elapsed = 0.0
+    for scene, rendered in zip(eligible, timeline, strict=False):
+        text = scene.narration.strip()
+        if text:
+            cues.append(
+                SubtitleCue(
+                    start_seconds=elapsed,
+                    end_seconds=elapsed + rendered.duration_seconds,
+                    text=text[:180].rstrip() + ("…" if len(text) > 180 else ""),
+                )
+            )
+        elapsed += rendered.duration_seconds
+    if not cues:
+        raise AssetPipelineError("No narration text is available for teaser captions")
+    return write_srt(cues, output_path)
+
+
 def render_social_teaser(
     db: Session,
     *,
