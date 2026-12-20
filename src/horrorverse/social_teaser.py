@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from horrorverse.asset_pipeline import AssetPipelineError, _safe_child
 from horrorverse.ffmpeg import FFmpegRenderer, RenderResult, RenderScene
 from horrorverse.models import AssetRecord, SceneRecord
+from horrorverse.narration_assets import approved_narration_path
 from horrorverse.story import StoryPackage
 
 
@@ -195,6 +196,13 @@ def render_social_teaser(
         story=story,
         max_duration_seconds=max_duration_seconds,
     )
+    narration_path = approved_narration_path(
+        db, project_id=project_id, asset_root=asset_root
+    )
     return (renderer or FFmpegRenderer()).render_vertical_teaser(
-        timeline, output_path, fps=fps, subtitle_path=subtitle_path
+        timeline,
+        output_path,
+        fps=fps,
+        subtitle_path=subtitle_path,
+        narration_track=narration_path,
     )
