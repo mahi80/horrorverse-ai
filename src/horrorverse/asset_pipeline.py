@@ -29,6 +29,23 @@ def _safe_child(root: Path, relative: str) -> Path:
     return candidate
 
 
+def ensure_story_approved(db: Session, project_id: int) -> None:
+    """Require explicit approval when a generated story package is present."""
+    story_assets = list(
+        db.scalars(
+            select(AssetRecord).where(
+                AssetRecord.project_id == project_id,
+                AssetRecord.asset_type == "story_package",
+            )
+        ).all()
+    )
+    if story_assets and not any(
+        asset.metadata_json.get("review_status") == "approved"
+        for asset in story_assets
+    ):
+        raise AssetPipelineError("Story package must be approved before visual production")
+
+
 def import_comfyui_image(
     db: Session,
     *,
@@ -43,6 +60,7 @@ def import_comfyui_image(
     generation_metadata: dict | None = None,
 ) -> AssetRecord:
     """Copy one ComfyUI output into managed storage and persist a pending version."""
+    ensure_story_approved(db, project_id)
     if source_type != "output":
         raise AssetPipelineError("Only ComfyUI output images can be imported")
     if Path(filename).name != filename or filename in {".", ".."}:
@@ -150,6 +168,7 @@ def approved_scene_timeline(
     """Build ordered FFmpeg RenderScene inputs from latest approved scene frames."""
     from horrorverse.ffmpeg import RenderScene
 
+    ensure_story_approved(db, project_id)
     scenes = list(
         db.scalars(
             select(SceneRecord)
