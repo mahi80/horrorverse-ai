@@ -7,7 +7,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from horrorverse.audio import AudioSegment, mix_scene_audio
+from horrorverse.audio import AudioMixError, AudioSegment, mix_scene_audio
 from horrorverse.story import StoryPackage
 from horrorverse.tts import PiperTTSProvider
 
@@ -83,13 +83,16 @@ def render_story_narration(
         audio_paths.append(speech.output_path)
         elapsed += scene.duration_seconds
 
-    mixed_path = mix_scene_audio(
-        segments,
-        output_path,
-        total_duration_seconds=elapsed,
-        soundtrack=soundtrack,
-        soundtrack_volume=soundtrack_volume,
-    )
+    try:
+        mixed_path = mix_scene_audio(
+            segments,
+            output_path,
+            total_duration_seconds=elapsed,
+            soundtrack=soundtrack,
+            soundtrack_volume=soundtrack_volume,
+        )
+    except AudioMixError as exc:
+        raise NarrationError(str(exc)) from exc
     return NarrationResult(
         output_path=mixed_path,
         scene_audio_paths=tuple(audio_paths),
