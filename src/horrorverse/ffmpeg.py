@@ -57,6 +57,7 @@ class FFmpegRenderer:
         fit_mode: str = "contain",
         transition_seconds: float = 0.0,
         fear_beats: list[FearBeat] | None = None,
+        subtitle_path: Path | None = None,
     ) -> RenderResult:
         if not scenes:
             raise ValueError("At least one scene is required")
@@ -85,6 +86,11 @@ class FFmpegRenderer:
                 raise ValueError(f"Unsupported scene media type: {scene.media_path.suffix}")
         if soundtrack is not None and not soundtrack.is_file():
             raise FileNotFoundError(soundtrack)
+        if subtitle_path is not None:
+            if not subtitle_path.is_file():
+                raise FileNotFoundError(subtitle_path)
+            if subtitle_path.suffix.lower() != ".srt":
+                raise ValueError("Only UTF-8 SRT subtitle files are supported")
         if not self.available():
             raise RenderError("FFmpeg and FFprobe must both be installed and on PATH")
 
@@ -155,7 +161,19 @@ class FFmpegRenderer:
             if fear_beats:
                 filters.append(f"{audio_label}anull[aout]")
                 audio_label = "[aout]"
-        command += ["-filter_complex", ";".join(filters), "-map", "[vout]"]
+        video_label = "[vout]"
+        if subtitle_path is not None:
+            subtitle_file = str(subtitle_path.resolve())
+            for character in ("\\\\", ":", "'", ",", "[", "]"):
+                subtitle_file = subtitle_file.replace(character, "\\\\" + character)
+            filters.append(
+                f"[vout]subtitles=filename='{subtitle_file}':"
+                "force_style='FontName=DejaVu Sans,FontSize=22,"
+                "PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,"
+                "BorderStyle=1,Outline=2,Shadow=1,Alignment=2,MarginV=110'[vsub]"
+            )
+            video_label = "[vsub]"
+        command += ["-filter_complex", ";".join(filters), "-map", video_label]
         if soundtrack is not None:
             command += ["-map", audio_label if fear_beats else f"{len(scenes)}:a:0",
                         "-c:a", "aac", "-b:a", "192k", "-shortest"]
@@ -196,6 +214,7 @@ class FFmpegRenderer:
         soundtrack: Path | None = None,
         fps: int = 30,
         crf: int = 21,
+        subtitle_path: Path | None = None,
     ) -> RenderResult:
         """Render a selected sequence as a 9:16 social teaser (1080x1920)."""
         return self.render(
@@ -207,4 +226,5 @@ class FFmpegRenderer:
             soundtrack=soundtrack,
             crf=crf,
             fit_mode="cover",
+            subtitle_path=subtitle_path,
         )
