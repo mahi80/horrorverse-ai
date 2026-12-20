@@ -51,14 +51,14 @@ The initial Ubuntu diagnostic reported:
 
 The base installer has since been extended to create a local PostgreSQL role/database and write a generated connection string to the ignored `.env` file. The database connection module and `/health/database` endpoint have been added. Verify these on the machine before building on them.
 
-**Known limitations at this baseline:**
+**Current limitations at this implementation stage:**
 
-- PostgreSQL connectivity exists, but project records are not yet persisted.
-- Alembic is installed, but migration configuration and first migration are not yet implemented.
-- The API is a starter, not the finished studio UI.
-- Story/image/video/audio providers are adapter contracts or planned; they are not yet production integrations.
-- PyTorch, Diffusers, model weights, and GPU inference have deliberately not been installed by the base bootstrap.
-- Social publishing is not implemented.
+- PostgreSQL project, character, scene, asset and render-job persistence plus Alembic migrations are implemented; repeat the workstation acceptance checks on WSL before relying on the target machine.
+- The local dashboard is an early workflow UI, not yet the full screenplay editor, location bible, timeline editor or complete gallery.
+- Ollama story generation, ComfyUI still-image queue/import, Piper narration and FFmpeg master/teaser rendering are implemented as configurable local integrations; no model weights, Hindi voice or checkpoint have been selected and verified on the target GPU.
+- The render API is still synchronous for local production; worker supervision, active process cancellation and stale-job recovery remain incomplete.
+- YouTube, Facebook and Instagram OAuth, uploads, publishing-status tracking and analytics are not implemented. No social account is connected and no content is published.
+- Image-to-video animation, dialogue voice casting, full ambience/effects generation and final audio mastering remain outstanding.
 
 ---
 
