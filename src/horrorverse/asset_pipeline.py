@@ -123,8 +123,8 @@ def review_asset(
     reviewer: str,
     notes: str = "",
 ) -> AssetRecord:
-    if asset.asset_type != "fear_frame":
-        raise AssetPipelineError("Only fear-frame assets use this review workflow")
+    if asset.asset_type not in {"fear_frame", "narration_track"}:
+        raise AssetPipelineError("Asset type does not support this review workflow")
     if not reviewer.strip() or len(reviewer) > 120:
         raise AssetPipelineError("A reviewer name is required")
     metadata = dict(asset.metadata_json or {})
