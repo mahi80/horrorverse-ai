@@ -32,6 +32,25 @@ The response contains:
 
 The Facebook Reel and YouTube Short include the direct YouTube URL. Instagram captions should not be treated as clickable links: place the exact same episode URL in the profile bio link and direct viewers there. The teaser should create a question, not reveal the climax. Always include the fictional-content disclosure.
 
+## Render an actual vertical teaser
+
+Once the project has at least two approved pre-payoff scene frames, render a 9:16 MP4:
+
+```http
+POST /api/v1/projects/{project_id}/render-social-teaser
+Content-Type: application/json
+
+{
+  "story_package": { "...": "complete StoryPackage JSON" },
+  "max_duration_seconds": 30,
+  "fps": 30
+}
+```
+
+The renderer selects the newest approved image for each eligible scene, verifies its checksum, excludes suspense payoff scenes, and caps the timeline at 15–60 seconds (30 seconds by default). It fails closed if a required frame is unapproved, missing or modified. Output is written to `outputs/projects/{project_id}/exports/social-teaser.mp4`.
+
+This first render is a visual assembly from approved still frames. It does not yet burn in the five-shot text/voiceover plan, generate narration or music, or create platform-specific variants. It uses the existing 1080×1920 FFmpeg renderer.
+
 ## Official publishing integrations
 
 The publishing coordinator requires explicit approval for each post and a configured provider adapter. It deliberately fails closed when approval is missing or a platform is not connected.
@@ -44,4 +63,4 @@ Keep OAuth credentials and refresh tokens outside Git, encrypted at rest in the 
 
 ## Current scope boundary
 
-This increment generates the story-quality structure and social campaign copy/shot plan. It does not yet create the actual teaser MP4, host media publicly for Meta, complete OAuth, upload posts or retrieve analytics. Those are subsequent integration tasks.
+This increment generates the story-quality structure and campaign copy/shot plan, and now renders a spoiler-aware 9:16 visual teaser from approved stills. It does not yet burn in teaser text/voiceover, host media publicly for Meta, complete OAuth, upload posts or retrieve analytics.
