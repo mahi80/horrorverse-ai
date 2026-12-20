@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from horrorverse import repository
 from horrorverse.config import settings
 from horrorverse.database import check_database_connection, get_db
+from horrorverse.fear_engine import MobilePlaybackControls, mobile_playback_config
 from horrorverse.models import ProjectRecord
 from horrorverse.schemas import (
     CharacterCreate,
@@ -216,3 +217,9 @@ def update_render_job(
         return repository.update_render_job(db, job, payload)
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+@app.get("/api/v1/playback/safety-defaults")
+def playback_safety_defaults() -> dict:
+    """Expose conservative mobile playback defaults; viewer preferences override."""
+    return mobile_playback_config(MobilePlaybackControls())
+\n
