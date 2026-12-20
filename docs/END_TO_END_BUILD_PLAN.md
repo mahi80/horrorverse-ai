@@ -677,3 +677,6 @@ The kavyansh teaser remains unverified until the owner pulls the fix, regenerate
 - Translation output is validated for one non-empty caption per source line and rejects Devanagari text. If Ollama translation fails, teaser rendering fails with a service error instead of silently falling back to Hindi-script captions.
 - Added tests for English translation, Devanagari rejection, English CTA and existing teaser timing/spoiler behavior. The WSL operator must still pull the change and validate generated English phrasing in the rendered 9:16 teaser. This code change is not evidence of a successful WSL teaser render.
 
+
+
+- CI evidence for the English-caption implementation: GitHub Actions run `50652478803` on commit `c593388039000c6c78af2fd6b0ddbd52887d1d56` completed successfully on Python 3.11.18. `ruff check .` → All checks passed; `pytest` → **125 passed, 1 warning**. This is CI evidence only; kavyansh must still verify live Ollama translation quality and the rendered teaser.
