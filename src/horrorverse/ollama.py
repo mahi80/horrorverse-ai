@@ -5,6 +5,10 @@ import json
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from pydantic import ValidationError
+
+from horrorverse.story import StoryPackage
+
 
 class OllamaError(RuntimeError):
     """Raised when the local Ollama service cannot generate a story."""
@@ -61,3 +65,60 @@ class OllamaStoryProvider:
         if not isinstance(script, str) or not script.strip():
             raise OllamaError("Ollama returned an empty or invalid response")
         return script.strip()
+
+    def generate_story_package(
+        self,
+        premise: str,
+        target_minutes: int,
+        *,
+        language: str = "hi",
+    ) -> StoryPackage:
+        """Generate and validate a structured, continuity-checked episode plan."""
+        if not premise.strip():
+            raise ValueError("premise cannot be empty")
+        if not 1 <= target_minutes <= 180:
+            raise ValueError("target_minutes must be between 1 and 180")
+        if not language.strip():
+            raise ValueError("language cannot be empty")
+        prompt = (
+            "You are a professional horror screenwriter and production planner. "
+            "Create a complete, original episode plan. Return only JSON matching "
+            "the supplied schema. Use the requested language for story text. "
+            "Ensure every scene has a visual prompt, duration, sound notes, and "
+            "only references characters declared in the character bible. "
+            "Build a strong opening, escalating dread, coherent climax, and "
+            "earned ending. Do not add markdown fences. "
+            f"Target runtime: {target_minutes} minutes. Language: {language}. "
+            f"Premise: {premise}"
+        )
+        payload = json.dumps(
+            {
+                "model": self.model,
+                "prompt": prompt,
+                "stream": False,
+                "format": StoryPackage.model_json_schema(),
+                "options": {"temperature": 0.7},
+            },
+            ensure_ascii=False,
+        ).encode("utf-8")
+        request = Request(
+            f"{self.base_url}/api/generate",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urlopen(request, timeout=self.timeout_seconds) as response:
+                result = json.loads(response.read().decode("utf-8"))
+            content = result.get("response")
+            if not isinstance(content, str):
+                raise ValueError("Ollama response field is missing")
+            return StoryPackage.model_validate_json(content)
+        except (
+            HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError,
+            ValidationError, ValueError,
+        ) as exc:
+            raise OllamaError(
+                f"Ollama could not produce a valid structured story package: {exc}"
+            ) from exc
+
