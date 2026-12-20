@@ -12,9 +12,9 @@ from horrorverse import repository
 from horrorverse.asset_pipeline import (
     AssetPipelineError,
     approved_scene_timeline,
+    ensure_story_approved,
     import_comfyui_image,
     review_asset,
-    ensure_story_approved,
 )
 from horrorverse.config import settings
 from horrorverse.database import check_database_connection, get_db
