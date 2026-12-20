@@ -75,9 +75,22 @@ def capabilities() -> dict:
         "story_pipeline": "adapter-ready",
         "image_generation": "adapter-ready",
         "image_to_video": "adapter-ready",
-        "voice_and_sound": "adapter-ready",
-        "publishing": {"youtube": "planned", "instagram": "planned", "facebook": "planned"},
-        "note": "No social account is connected and no content is published by this starter.",
+        "voice_and_sound": {
+            "local_piper_preview": "available_when_configured",
+            "scene_narration": "approval_gated",
+            "dialogue_casting": "not_implemented",
+        },
+        "social_exports": {
+            "campaign_copy": "available",
+            "vertical_teaser": "available_with_approved_assets",
+            "platform_specific_variants": "not_implemented",
+        },
+        "publishing": {
+            "youtube": "not_connected",
+            "instagram": "not_connected",
+            "facebook": "not_connected",
+        },
+        "note": "OAuth and platform uploads are not implemented; nothing is published automatically.",
     }
 
 
