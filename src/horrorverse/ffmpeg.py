@@ -164,8 +164,8 @@ class FFmpegRenderer:
         video_label = "[vout]"
         if subtitle_path is not None:
             subtitle_file = str(subtitle_path.resolve())
-            for character in ("\\\\", ":", "'", ",", "[", "]"):
-                subtitle_file = subtitle_file.replace(character, "\\\\" + character)
+            for character in ("\\", ":", "'", ",", "[", "]"):
+                subtitle_file = subtitle_file.replace(character, "\\" + character)
             filters.append(
                 f"[vout]subtitles=filename='{subtitle_file}':"
                 "force_style='FontName=DejaVu Sans,FontSize=22,"
