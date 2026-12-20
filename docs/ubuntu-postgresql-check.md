@@ -2,12 +2,13 @@
 
 Use this checklist before configuring the HORRORVERSE AI development environment.
 
-## 1. Open the repository in WSL Ubuntu
+## 1. Clone or update the repository
 
-If you have already cloned the repository:
+If you have already cloned it:
 
 ```bash
 cd ~/horrorverse-ai
+git pull
 ```
 
 If you have not cloned it yet:
@@ -17,38 +18,44 @@ git clone https://github.com/mahi80/horrorverse-ai.git
 cd horrorverse-ai
 ```
 
-## 2. Run the diagnostic script
+## 2. Run the diagnostic
 
 ```bash
 chmod +x scripts/ubuntu-system-check.sh
 ./scripts/ubuntu-system-check.sh
 ```
 
-The script is read-only: it checks your environment but does not install packages or start, stop, or change services.
+The script checks Ubuntu/WSL, PostgreSQL client and readiness, service status, database list, Python, pip, FFmpeg, and NVIDIA GPU visibility. It does not install packages or change services.
 
 ## 3. Timestamped report
 
-The script prints each check with a start/finish timestamp and saves the full output under:
+The report is saved locally under:
 
 ```text
 logs/system-checks/ubuntu-check-YYYYMMDD_HHMMSS_TIMEZONE.log
 ```
 
-The log includes:
-- Ubuntu / WSL operating-system details
-- PostgreSQL client version and server readiness
-- PostgreSQL service status and database list (may ask for your sudo password)
-- Python and pip versions
-- FFmpeg availability
-- NVIDIA GPU visibility
+## 4. Publish the report to GitHub from Ubuntu (optional)
 
-## 4. Share the result
+When you are ready to send the report to the repository, run:
 
-After it finishes, share the terminal output or the newest log file. We can then configure the application against the PostgreSQL instance that is actually available in your WSL environment.
+```bash
+./scripts/ubuntu-system-check.sh --publish
+```
+
+The script will:
+1. Run the checks and create a fresh timestamped report.
+2. Ask you to confirm before publishing.
+3. Commit only that report file.
+4. Push the current branch to the `origin` remote.
+
+This requires Git to be configured in Ubuntu and the GitHub remote to be authenticated (for example, with GitHub CLI or SSH). If push is rejected because the remote has new commits, run `git pull --rebase` and retry.
+
+**Privacy:** Review the generated log before confirming. It can contain your Ubuntu hostname, database names, and hardware details. It does not intentionally collect passwords, environment variables, or database contents. Do not publish a report if it contains information you do not want public.
 
 ## Notes
 
-- A PostgreSQL client being installed does not prove that the PostgreSQL server is running.
-- `pg_isready` reports whether a server is accepting connections.
-- The database-list command may prompt for your Ubuntu sudo password. If it does, enter it in the terminal.
-- The script creates a local `logs/system-checks` directory; add those diagnostic logs to your local ignore rules if you do not want to commit them.
+- A PostgreSQL client being installed does not prove the server is running.
+- `pg_isready` checks whether PostgreSQL is accepting connections.
+- The database-list command may ask for your Ubuntu sudo password.
+- Normal mode keeps the report local. Only the explicit `--publish` option attempts a Git commit and push.
