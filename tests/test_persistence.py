@@ -392,6 +392,9 @@ def test_local_story_generation_persists_story_characters_and_scenes(
     assert restored.status_code == 200
     assert restored.json()["story_package"]["title"] == "The Last Train"
     assert restored.json()["review_status"] == "pending"
+    (output_root / story_asset["relative_path"]).write_text("tampered", encoding="utf-8")
+    corrupted = client.get(f"/api/v1/projects/{project_id}/story-package")
+    assert corrupted.status_code == 409
 
 
 def test_local_story_generation_does_not_overwrite_existing_scenes(client):
