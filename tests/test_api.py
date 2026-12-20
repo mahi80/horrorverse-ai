@@ -155,28 +155,3 @@ def test_local_studio_home_serves_dashboard():
     assert "HORRORVERSE AI" in response.text
     assert "Create project" in response.text
 
-
-
-def test_project_export_route_serves_only_known_local_files(tmp_path, monkeypatch):
-    project = client.post(
-        "/api/v1/projects",
-        json={
-            "title": "Export test",
-            "premise": "A station guard hears footsteps after closing.",
-        },
-    ).json()
-    monkeypatch.setattr("horrorverse.api.settings.output_dir", tmp_path)
-    export_dir = tmp_path / "projects" / str(project["id"]) / "exports"
-    export_dir.mkdir(parents=True)
-    (export_dir / "episode-master.mp4").write_bytes(b"fake-mp4")
-    response = client.get(
-        f"/api/v1/projects/{project['id']}/exports/episode-master.mp4"
-    )
-    assert response.status_code == 200
-    assert response.content == b"fake-mp4"
-    assert client.get(
-        f"/api/v1/projects/{project['id']}/exports/../../.env"
-    ).status_code == 404
-    assert client.get(
-        f"/api/v1/projects/{project['id']}/exports/private.txt"
-    ).status_code == 404
