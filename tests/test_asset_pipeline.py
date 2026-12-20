@@ -141,3 +141,19 @@ def test_rejected_frame_can_be_replaced_and_reapproved(asset_db):
         session, project_id=project_id, asset_root=root / "managed"
     )
     assert timeline[0].media_path.read_bytes() == b"second"
+
+
+
+def test_timeline_rejects_modified_approved_asset(asset_db):
+    session, project_id, scene_id, root = asset_db
+    output = root / "comfy-output"
+    (output / "horrorverse").mkdir(parents=True)
+    (output / "horrorverse" / "fear.png").write_bytes(b"original")
+    asset = _import(session, project_id, scene_id, root / "managed", output)
+    review_asset(session, asset, approved=True, reviewer="Director")
+    stored = root / "managed" / asset.relative_path
+    stored.write_bytes(b"modified after approval")
+    with pytest.raises(AssetPipelineError, match="checksum mismatch"):
+        approved_scene_timeline(
+            session, project_id=project_id, asset_root=root / "managed"
+        )
