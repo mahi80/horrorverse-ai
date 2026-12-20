@@ -292,13 +292,15 @@ def test_project_narration_is_persisted_pending_review(client, tmp_path, monkeyp
 
     from test_story import _valid_package
 
-    project = client.post(
+    project_response = client.post(
         "/api/v1/projects",
         json={
             "title": "Narrated episode",
             "premise": "A night guard hears a train arriving at a closed station.",
         },
-    ).json()
+    )
+    assert project_response.status_code == 201, project_response.text
+    project = project_response.json()
     scene = client.post(
         f"/api/v1/projects/{project['id']}/scenes",
         json={
@@ -327,7 +329,7 @@ def test_project_narration_is_persisted_pending_review(client, tmp_path, monkeyp
             f"/api/v1/projects/{project['id']}/voice/render-narration",
             json={"story_package": _valid_package()},
         )
-    assert response.status_code == 201
+    assert response.status_code == 201, response.text
     asset = response.json()
     assert asset["asset_type"] == "narration_track"
     assert asset["metadata_json"]["review_status"] == "pending"
