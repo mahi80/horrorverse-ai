@@ -52,6 +52,7 @@ class FFmpegRenderer:
         fps: int = 24,
         soundtrack: Path | None = None,
         crf: int = 20,
+        fit_mode: str = "contain",
     ) -> RenderResult:
         if not scenes:
             raise ValueError("At least one scene is required")
@@ -61,6 +62,8 @@ class FFmpegRenderer:
             raise ValueError("fps must be between 1 and 60")
         if not 0 <= crf <= 51:
             raise ValueError("crf must be between 0 and 51")
+        if fit_mode not in {"contain", "cover"}:
+            raise ValueError("fit_mode must be 'contain' or 'cover'")
         for scene in scenes:
             if scene.duration_seconds <= 0:
                 raise ValueError("Scene duration must be positive")
@@ -87,11 +90,19 @@ class FFmpegRenderer:
                             "-t", str(scene.duration_seconds), "-i", str(scene.media_path.resolve())]
             else:
                 command += ["-i", str(scene.media_path.resolve())]
+            if fit_mode == "contain":
+                framing = (
+                    f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+                    f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2"
+                )
+            else:
+                framing = (
+                    f"scale={width}:{height}:force_original_aspect_ratio=increase,"
+                    f"crop={width}:{height}"
+                )
             filters.append(
                 f"[{index}:v]trim=duration={scene.duration_seconds},"
-                f"setpts=PTS-STARTPTS,scale={width}:{height}:"
-                "force_original_aspect_ratio=decrease,"
-                f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,"
+                f"setpts=PTS-STARTPTS,{framing},"
                 f"setsar=1,fps={fps},format=yuv420p[v{index}]"
             )
             labels.append(f"[v{index}]")
@@ -128,4 +139,26 @@ class FFmpegRenderer:
             duration_seconds=duration,
             width=int(video["width"]),
             height=int(video["height"]),
+        )
+
+
+    def render_vertical_teaser(
+        self,
+        scenes: list[RenderScene],
+        output_path: Path,
+        *,
+        soundtrack: Path | None = None,
+        fps: int = 30,
+        crf: int = 21,
+    ) -> RenderResult:
+        """Render a selected sequence as a 9:16 social teaser (1080x1920)."""
+        return self.render(
+            scenes,
+            output_path,
+            width=1080,
+            height=1920,
+            fps=fps,
+            soundtrack=soundtrack,
+            crf=crf,
+            fit_mode="cover",
         )
