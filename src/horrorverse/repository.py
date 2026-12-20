@@ -1,11 +1,12 @@
 """Repository layer: all SQLAlchemy queries for projects, characters and scenes."""
+from datetime import UTC, datetime
 from typing import TypeVar
 
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horrorverse.models import CharacterRecord, ProjectRecord, SceneRecord
+from horrorverse.models import CharacterRecord, JobRecord, ProjectRecord, SceneRecord
 from horrorverse.schemas import (
     CharacterCreate,
     CharacterUpdate,
@@ -13,6 +14,8 @@ from horrorverse.schemas import (
     ProjectUpdate,
     SceneCreate,
     SceneUpdate,
+    RenderJobCreate,
+    RenderJobUpdate,
 )
 
 RecordT = TypeVar("RecordT", ProjectRecord, CharacterRecord, SceneRecord)
@@ -131,3 +134,50 @@ def update_scene(db: Session, scene: SceneRecord, payload: SceneUpdate) -> Scene
 def delete_scene(db: Session, scene: SceneRecord) -> None:
     db.delete(scene)
     db.commit()
+
+
+def create_render_job(db: Session, project_id: int, payload: RenderJobCreate) -> JobRecord:
+    job = JobRecord(project_id=project_id, job_type=payload.job_type, state="queued")
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+    return job
+
+
+def list_render_jobs(db: Session, project_id: int) -> list[JobRecord]:
+    return list(
+        db.scalars(
+            select(JobRecord)
+            .where(JobRecord.project_id == project_id)
+            .order_by(JobRecord.id.desc())
+        ).all()
+    )
+
+
+def get_render_job(db: Session, project_id: int, job_id: int) -> JobRecord | None:
+    return db.scalar(
+        select(JobRecord).where(
+            JobRecord.id == job_id,
+            JobRecord.project_id == project_id,
+        )
+    )
+
+
+def update_render_job(db: Session, job: JobRecord, payload: RenderJobUpdate) -> JobRecord:
+    allowed = {
+        "queued": {"running", "cancelled", "failed"},
+        "running": {"running", "completed", "failed", "cancelled"},
+    }
+    if payload.state not in allowed.get(job.state, set()):
+        raise ValueError(f"Cannot transition render job from {job.state} to {payload.state}")
+    if payload.state == "running" and job.started_at is None:
+        job.started_at = datetime.now(UTC)
+    if payload.state in {"completed", "failed", "cancelled"}:
+        job.finished_at = datetime.now(UTC)
+    job.state = payload.state
+    job.progress_percent = 100 if payload.state == "completed" else payload.progress_percent
+    # Keep a bounded, plain-text summary; never persist tracebacks or command secrets.
+    job.error_summary = payload.error_summary if payload.state == "failed" else None
+    db.commit()
+    db.refresh(job)
+    return job
