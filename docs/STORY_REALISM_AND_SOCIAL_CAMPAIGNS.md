@@ -51,6 +51,10 @@ The renderer selects the newest approved image for each eligible scene, verifies
 
 This render is a visual assembly from approved still frames with timed Hindi story captions. It does not yet generate narration audio or music, render the five-shot campaign end card, or create platform-specific variants. It uses the existing 1080×1920 FFmpeg renderer.
 
+## Local narration provider
+
+The first local TTS adapter is Piper. Configure a local executable on PATH and a voice pair consisting of `.onnx` weights plus the matching `.onnx.json` config. The adapter writes WAV files and does not download voices. Voice models are not included in the repository or installer. Before production use, verify that the selected Hindi voice exists, its pronunciation is acceptable, its license permits the intended use, and its runtime works on the target machine. This adapter is a synthesis primitive; the studio does not yet automatically generate per-scene narration/dialogue or mix it into the teaser.
+
 ## Official publishing integrations
 
 The publishing coordinator requires explicit approval for each post and a configured provider adapter. It deliberately fails closed when approval is missing or a platform is not connected.
