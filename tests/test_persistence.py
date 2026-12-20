@@ -339,3 +339,72 @@ def test_project_narration_is_persisted_pending_review(client, tmp_path, monkeyp
     )
     assert review.status_code == 200
     assert review.json()["metadata_json"]["review_status"] == "approved"
+
+
+
+def test_local_story_generation_persists_story_characters_and_scenes(
+    client, tmp_path, monkeypatch
+):
+    from unittest.mock import patch
+
+    from test_story import _valid_package
+
+    project_response = client.post(
+        "/api/v1/projects",
+        json={
+            "title": "The Last Train",
+            "premise": "A night guard hears a train at a station closed for decades.",
+            "language": "hi",
+            "target_duration_minutes": 10,
+        },
+    )
+    assert project_response.status_code == 201
+    project_id = project_response.json()["id"]
+    output_root = tmp_path / "outputs"
+    monkeypatch.setattr("horrorverse.api.settings.output_dir", output_root)
+
+    class FakeOllama:
+        def __init__(self, *, model, base_url):
+            assert model == "llama3.1:8b"
+            assert base_url == "http://127.0.0.1:11434"
+
+        def generate_story_package(self, premise, target_minutes, *, language):
+            assert "night guard" in premise
+            assert target_minutes == 10
+            assert language == "hi"
+            from horrorverse.story import StoryPackage
+
+            return StoryPackage.model_validate(_valid_package())
+
+    with patch("horrorverse.api.OllamaStoryProvider", FakeOllama):
+        response = client.post(
+            f"/api/v1/projects/{project_id}/generate-story",
+            json={"target_duration_minutes": 10, "language": "hi"},
+        )
+    assert response.status_code == 200, response.text
+    assert response.json()["title"] == "The Last Train"
+    assert len(client.get(f"/api/v1/projects/{project_id}/scenes").json()) == 1
+    assert len(client.get(f"/api/v1/projects/{project_id}/characters").json()) == 1
+    assets = client.get(f"/api/v1/projects/{project_id}/assets").json()
+    story_asset = next(asset for asset in assets if asset["asset_type"] == "story_package")
+    assert story_asset["metadata_json"]["review_status"] == "pending"
+    assert (output_root / story_asset["relative_path"]).is_file()
+
+
+def test_local_story_generation_does_not_overwrite_existing_scenes(client):
+    project = client.post(
+        "/api/v1/projects",
+        json={
+            "title": "Existing",
+            "premise": "A guard hears a voice in the empty station.",
+        },
+    ).json()
+    client.post(
+        f"/api/v1/projects/{project['id']}/scenes",
+        json={"sequence_number": 1, "duration_seconds": 10},
+    )
+    response = client.post(
+        f"/api/v1/projects/{project['id']}/generate-story",
+        json={"target_duration_minutes": 5, "language": "hi"},
+    )
+    assert response.status_code == 409
