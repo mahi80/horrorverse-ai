@@ -18,7 +18,7 @@ class Scene(BaseModel):
     scene_number: int = Field(ge=1)
     narration: str
     visual_prompt: str
-    duration_seconds: int = Field(default=6, ge=1, le=60)
+    duration_seconds: int = Field(default=6, ge=1, le=180)
     sound_design: str = ""
     image_path: str | None = None
     video_path: str | None = None
@@ -137,7 +137,7 @@ class SceneUpdate(BaseModel):
     sequence_number: int | None = Field(default=None, ge=1)
     narration: str | None = None
     visual_prompt: str | None = None
-    duration_seconds: int | None = Field(default=None, ge=1, le=60)
+    duration_seconds: int | None = Field(default=None, ge=1, le=180)
     sound_notes: str | None = None
     status: str | None = Field(default=None, max_length=32)
 
