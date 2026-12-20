@@ -118,8 +118,9 @@ def test_story_voice_render_returns_scene_audio_paths(tmp_path, monkeypatch):
     from types import SimpleNamespace
     from unittest.mock import patch
 
-    from horrorverse.story import StoryPackage
     from test_story import _valid_package
+
+    from horrorverse.story import StoryPackage
 
     model = tmp_path / "hi_IN-voice.onnx"
     model.write_bytes(b"model")

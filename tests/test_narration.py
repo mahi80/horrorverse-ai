@@ -2,10 +2,10 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
+from test_story import _valid_package
 
 from horrorverse.narration import NarrationError, render_story_narration
 from horrorverse.story import StoryPackage
-from test_story import _valid_package
 
 
 def _story():
@@ -52,7 +52,7 @@ def test_story_narration_rejects_voice_clip_longer_than_scene(tmp_path):
 
 def test_story_narration_rejects_empty_scene_narration(tmp_path):
     payload = _valid_package()
-    payload["scenes"][0]["narration"] = ""
+    payload["scenes"][0]["narration"] = "   "
     story = StoryPackage.model_validate(payload)
     with pytest.raises(NarrationError, match="no narration text"):
         render_story_narration(
