@@ -104,6 +104,29 @@ class SceneRead(BaseModel):
     status: str
 
 
+class RenderJobCreate(BaseModel):
+    job_type: str = Field(min_length=1, max_length=64)
+
+
+class RenderJobUpdate(BaseModel):
+    state: str = Field(pattern="^(running|completed|failed|cancelled)$")
+    progress_percent: int = Field(ge=0, le=100)
+    error_summary: str | None = Field(default=None, max_length=1000)
+
+
+class RenderJobRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    project_id: int
+    job_type: str
+    state: str
+    progress_percent: int
+    error_summary: str | None
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
 class CharacterUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = None
