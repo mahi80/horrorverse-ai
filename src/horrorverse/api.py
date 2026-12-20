@@ -380,7 +380,9 @@ def generate_scene_visual(project_id: int, scene_id: int, db: DbSession):
         )
     except HTTPException:
         raise
-    except (AssetPipelineError, FearVisualError, ComfyUIError, FileNotFoundError, ValueError) as exc:
+    except AssetPipelineError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except (FearVisualError, ComfyUIError, FileNotFoundError, ValueError) as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {
         "status": "queued",
