@@ -67,7 +67,6 @@ fi
 
 echo
 echo ">>> Writing local database connection to .env (never committed)"
-.venv_placeholder=""
 export HORRORVERSE_DB_PASSWORD="$DB_PASSWORD"
 python3 - <<'PY'
 import os
