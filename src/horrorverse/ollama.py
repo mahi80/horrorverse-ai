@@ -80,6 +80,7 @@ class OllamaStoryProvider:
             raise ValueError("target_minutes must be between 1 and 180")
         if not language.strip():
             raise ValueError("language cannot be empty")
+        schema = StoryPackage.model_json_schema()
         prompt = (
             "You are a professional horror screenwriter and production planner. "
             "Create a complete, original, grounded horror episode plan. Return "
@@ -115,38 +116,61 @@ class OllamaStoryProvider:
             "not unsafe playback: no strobe/flashing, no unbounded volume, "
             "and every scare requires human approval. Do not add markdown fences. "
             f"Target runtime: {target_minutes} minutes. Language: {language}. "
-            f"Premise: {premise}"
+            f"Premise: {premise}\n\n"
+            "Required keys: title, language, logline, synopsis, opening_hook, "
+            "climax, ending, characters (each: name, role, description, "
+            "visual_traits), scenes (each: scene_number, heading, purpose, "
+            "narration, dialogue, visual_prompt, duration_seconds, sound_notes, "
+            "characters), fear_profile, narrative_quality. "
+            "Return a single JSON object that validates against this JSON schema:\n"
+            + json.dumps(schema, ensure_ascii=False)
         )
-        payload = json.dumps(
-            {
-                "model": self.model,
-                "prompt": prompt,
-                "stream": False,
-                "format": StoryPackage.model_json_schema(),
-                "options": {"temperature": 0.7},
-            },
-            ensure_ascii=False,
-        ).encode("utf-8")
-        request = Request(
-            f"{self.base_url}/api/generate",
-            data=payload,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urlopen(request, timeout=self.timeout_seconds) as response:
-                result = json.loads(response.read().decode("utf-8"))
-            content = result.get("response")
-            if not isinstance(content, str):
-                raise OllamaError("Ollama response field is missing")
-            return StoryPackage.model_validate_json(content)
-        except (
-            HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError,
-            ValidationError, ValueError,
-        ) as exc:
-            raise OllamaError(
-                f"Ollama could not produce a valid structured story package: {exc}"
-            ) from exc
+        last_error: Exception | None = None
+        for _ in range(3):
+            attempt_prompt = prompt
+            if last_error is not None:
+                attempt_prompt += (
+                    "\n\nA previous attempt was rejected with this validation error:\n"
+                    f"{str(last_error)[:1500]}\n"
+                    "Return the complete corrected JSON object with every required key."
+                )
+            payload = json.dumps(
+                {
+                    "model": self.model,
+                    "prompt": attempt_prompt,
+                    "stream": False,
+                    "format": "json",
+                    "options": {"temperature": 0.7},
+                },
+                ensure_ascii=False,
+            ).encode("utf-8")
+            request = Request(
+                f"{self.base_url}/api/generate",
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                with urlopen(request, timeout=self.timeout_seconds) as response:
+                    result = json.loads(response.read().decode("utf-8"))
+                content = result.get("response")
+                if not isinstance(content, str):
+                    raise OllamaError("Ollama response field is missing")
+                return StoryPackage.model_validate_json(content)
+            except OllamaError:
+                raise
+            except (
+                HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError,
+                ValidationError, ValueError,
+            ) as exc:
+                if isinstance(exc, (HTTPError, URLError, TimeoutError, OSError)):
+                    raise OllamaError(
+                        f"Ollama could not produce a valid structured story package: {exc}"
+                    ) from exc
+                last_error = exc
+        raise OllamaError(
+            f"Ollama could not produce a valid structured story package: {last_error}"
+        ) from last_error
 
     def list_models(self) -> list[str]:
         """Return locally installed Ollama model tags."""
