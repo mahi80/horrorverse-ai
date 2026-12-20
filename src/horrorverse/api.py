@@ -1,3 +1,5 @@
+import hashlib
+import json
 from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
@@ -18,8 +20,9 @@ from horrorverse.config import settings
 from horrorverse.database import check_database_connection, get_db
 from horrorverse.fear_engine import MobilePlaybackControls, mobile_playback_config
 from horrorverse.ffmpeg import FFmpegRenderer, RenderError
-from horrorverse.models import ProjectRecord
+from horrorverse.models import AssetRecord, ProjectRecord
 from horrorverse.narration import NarrationError, render_story_narration
+from horrorverse.ollama import OllamaError, OllamaStoryProvider
 from horrorverse.narration_assets import approved_narration_path, import_narration_track
 from horrorverse.schemas import (
     ApprovedRenderRequest,
@@ -41,6 +44,7 @@ from horrorverse.schemas import (
     SocialCampaignPreviewRequest,
     SocialTeaserRenderRequest,
     SpeechPreviewRequest,
+    StoryGenerateRequest,
     StoryNarrationRequest,
 )
 from horrorverse.social_campaign import build_social_campaign
@@ -472,6 +476,80 @@ def render_project_social_teaser(
         "width": result.width,
         "height": result.height,
     }
+
+
+@app.post("/api/v1/projects/{project_id}/generate-story")
+def generate_project_story(
+    project_id: int,
+    payload: StoryGenerateRequest,
+    db: DbSession,
+):
+    """Generate a grounded structured episode locally and persist its story bible."""
+    project = _require_project(db, project_id)
+    if repository.list_scenes(db, project_id) or repository.list_characters(db, project_id):
+        raise HTTPException(
+            status_code=409,
+            detail="This project already has scenes or characters; create a new project to regenerate the story safely",
+        )
+    try:
+        story = OllamaStoryProvider(
+            model=settings.ollama_model,
+            base_url=settings.ollama_base_url,
+        ).generate_story_package(
+            project.premise,
+            payload.target_duration_minutes,
+            language=payload.language,
+        )
+    except (OllamaError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    project.language = story.language
+    project.target_duration_minutes = payload.target_duration_minutes
+    for character in story.characters:
+        repository.create_character(
+            db,
+            project_id,
+            CharacterCreate(
+                name=character.name,
+                description=character.description,
+                visual_reference={"visual_traits": character.visual_traits, "role": character.role},
+            ),
+        )
+    for scene in story.scenes:
+        repository.create_scene(
+            db,
+            project_id,
+            SceneCreate(
+                sequence_number=scene.scene_number,
+                narration=scene.narration,
+                visual_prompt=scene.visual_prompt,
+                duration_seconds=scene.duration_seconds,
+                sound_notes=scene.sound_notes,
+            ),
+        )
+
+    story_dir = settings.output_dir / "projects" / str(project_id) / "story"
+    story_dir.mkdir(parents=True, exist_ok=True)
+    story_path = story_dir / "story-package.json"
+    serialized = story.model_dump_json(indent=2)
+    story_path.write_text(serialized, encoding="utf-8")
+    db.add(AssetRecord(
+        project_id=project_id,
+        scene_id=None,
+        asset_type="story_package",
+        relative_path=story_path.relative_to(settings.output_dir.resolve()).as_posix()
+        if story_path.resolve().is_relative_to(settings.output_dir.resolve())
+        else story_path.resolve().as_posix(),
+        checksum=hashlib.sha256(serialized.encode("utf-8")).hexdigest(),
+        metadata_json={
+            "review_status": "pending",
+            "model": settings.ollama_model,
+            "language": story.language,
+            "fictional_content": True,
+        },
+    ))
+    db.commit()
+    return story.model_dump(mode="json")
 
 
 @app.post("/api/v1/voice/preview")
