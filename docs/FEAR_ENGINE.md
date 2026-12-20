@@ -41,15 +41,13 @@ from horrorverse.ffmpeg import FFmpegRenderer, RenderScene
 from horrorverse.story import StoryPackage
 
 episode = StoryPackage.model_validate_json(Path("episode.json").read_text("utf-8"))
-approved_beats = [
-    beat for beat in episode.fear_profile.beats
-    if beat.requires_human_approval  # approval workflow must be recorded by the studio
-]
+# Pass only beats whose review has been explicitly recorded by the studio.
+reviewed_beats = episode.fear_profile.beats  # illustrative after human review
 FFmpegRenderer().render(
     [RenderScene(Path("scene-01.png"), 60)],
     Path("episode-master.mp4"),
     soundtrack=Path("ambience.wav"),
-    fear_beats=approved_beats,
+    fear_beats=reviewed_beats,
 )
 ```
 
