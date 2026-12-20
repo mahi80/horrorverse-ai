@@ -4,7 +4,7 @@ import pytest
 
 from horrorverse.story import StoryPackage
 from horrorverse.social_campaign import SocialCampaign, SocialPlatform, build_social_campaign
-from tests.test_story import _valid_package
+from test_story import _valid_package
 
 
 def _suspense_story():
