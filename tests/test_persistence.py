@@ -536,3 +536,55 @@ def test_project_export_route_serves_only_known_local_files(client, tmp_path, mo
     assert client.get(
         f"/api/v1/projects/{project['id']}/exports/private.txt"
     ).status_code == 404
+
+
+def test_story_generation_supports_relative_output_directory(client, tmp_path, monkeypatch):
+    from test_story import _valid_package
+    from horrorverse.api import settings
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(settings, "output_dir", Path("relative-outputs"))
+
+    class FakeStoryProvider:
+        def __init__(self, *, model, base_url):
+            assert model == settings.ollama_model
+            assert base_url == settings.ollama_base_url
+
+        def generate_story_package(self, premise, duration, *, language):
+            from horrorverse.story import StoryPackage
+
+            assert duration == 5
+            assert language == "hi"
+            return StoryPackage.model_validate(_valid_package())
+
+    monkeypatch.setattr("horrorverse.api.OllamaStoryProvider", FakeStoryProvider)
+    project = client.post(
+        "/api/v1/projects",
+        json={
+            "title": "Relative storage test",
+            "premise": "A night guard hears a train at a closed station.",
+            "target_duration_minutes": 5,
+        },
+    ).json()
+
+    generated = client.post(
+        f"/api/v1/projects/{project['id']}/generate-story",
+        json={"target_duration_minutes": 5, "language": "hi"},
+    )
+    assert generated.status_code == 200, generated.text
+
+    from horrorverse.database import get_db
+    from horrorverse.models import AssetRecord
+
+    override = app.dependency_overrides[get_db]
+    session = next(override())
+    try:
+        asset = session.query(AssetRecord).filter_by(
+            project_id=project["id"], asset_type="story_package"
+        ).one()
+        stored = Path("relative-outputs") / asset.relative_path
+        assert stored.is_file()
+        assert stored.read_text(encoding="utf-8").startswith("{")
+        assert Path(asset.relative_path).name.startswith("story-package-")
+    finally:
+        session.close()
