@@ -26,7 +26,7 @@ from horrorverse.fear_visuals import (
     default_scene_visual_beat,
 )
 from horrorverse.ffmpeg import FFmpegRenderer, RenderError
-from horrorverse.models import AssetRecord, ProjectRecord
+from horrorverse.models import AssetRecord, CharacterRecord, ProjectRecord, SceneRecord
 from horrorverse.narration import NarrationError, render_story_narration
 from horrorverse.narration_assets import approved_narration_path, import_narration_track
 from horrorverse.ollama import OllamaError, OllamaStoryProvider
@@ -639,28 +639,33 @@ def generate_project_story(
 
     project.language = story.language
     project.target_duration_minutes = payload.target_duration_minutes
-    for character in story.characters:
-        repository.create_character(
-            db,
-            project_id,
-            CharacterCreate(
+    db.add_all(
+        [
+            CharacterRecord(
+                project_id=project_id,
                 name=character.name,
                 description=character.description,
-                visual_reference={"visual_traits": character.visual_traits, "role": character.role},
-            ),
-        )
-    for scene in story.scenes:
-        repository.create_scene(
-            db,
-            project_id,
-            SceneCreate(
+                visual_reference={
+                    "visual_traits": character.visual_traits,
+                    "role": character.role,
+                },
+            )
+            for character in story.characters
+        ]
+    )
+    db.add_all(
+        [
+            SceneRecord(
+                project_id=project_id,
                 sequence_number=scene.scene_number,
                 narration=scene.narration,
                 visual_prompt=scene.visual_prompt,
                 duration_seconds=scene.duration_seconds,
                 sound_notes=scene.sound_notes,
-            ),
-        )
+            )
+            for scene in story.scenes
+        ]
+    )
 
     story_dir = settings.output_dir / "projects" / str(project_id) / "story"
     story_dir.mkdir(parents=True, exist_ok=True)
@@ -680,7 +685,12 @@ def generate_project_story(
             "fictional_content": True,
         },
     ))
-    db.commit()
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        story_path.unlink(missing_ok=True)
+        raise
     return story.model_dump(mode="json")
 
 
