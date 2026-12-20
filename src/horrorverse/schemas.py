@@ -102,3 +102,18 @@ class SceneRead(BaseModel):
     duration_seconds: int
     sound_notes: str
     status: str
+
+
+class CharacterUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = None
+    visual_reference: dict[str, Any] | None = None
+
+
+class SceneUpdate(BaseModel):
+    sequence_number: int | None = Field(default=None, ge=1)
+    narration: str | None = None
+    visual_prompt: str | None = None
+    duration_seconds: int | None = Field(default=None, ge=1, le=60)
+    sound_notes: str | None = None
+    status: str | None = Field(default=None, max_length=32)
