@@ -408,7 +408,7 @@ For each phase:
 | 3 | Story and screenplay engine | IN PROGRESS — structured stories now include realism bibles and validated suspense questions/clue/payoff maps; editorial UI, persisted story versions and local-model quality evaluation remain |
 | 4 | Storyboard and image generation | IN PROGRESS — live ComfyUI GPU still generation/import and reboot autostart verified on kavyansh; only one scene image is proven, while remaining-scene generation, continuity/gallery review and complete episode storyboard acceptance remain |
 | 5 | Voice and sound | IN PROGRESS — real Hindi Piper narration rendered, persisted and verified across WSL reboot; short narration density leaves aligned silence, human listening review, dialogue, ambience/effects and final sound design remain |
-| 6 | FFmpeg video assembly | IN PROGRESS — approved scene frames now feed a project render endpoint; target-machine playback checks, worker-backed long renders and end-to-end acceptance remain |
+| 6 | FFmpeg video assembly | IN PROGRESS — kavyansh reports project 9 16:9 master rendered and validated (1920×1080, 24 fps, H.264/AAC, 210 s, 5,040 frames, decode OK, SHA-256 recorded); teaser timeline defect is being fixed and 9:16 teaser validation remains |
 | 7 | Studio UI | NOT STARTED |
 | 8 | Platform exports and optional publishing | IN PROGRESS — teaser planning/rendering foundations exist; publishing integrations are explicitly DEFERRED until Phases 2–7 produce and verify a complete episode and vertical teaser |
 | 9 | Security and release readiness | NOT STARTED |
@@ -652,4 +652,17 @@ Report the exact checked-out SHA, Ruff result, full pytest count, targeted test 
 - **Quality limitation, not a TTS failure:** the LLM supplied only about 70–130 narration characters per 45–60-second scene. Piper therefore produced short 4.6–8.6-second speech clips, with the rest of the 210-second narration track silent but correctly aligned to the scene offsets. Improve story/narration density and pacing in Phase 3 before treating the episode as editorially complete.
 - **Phase decisions:** Phase 2 is now **VERIFIED** for local runtime/model inference and reboot persistence. Phase 3 remains **IN PROGRESS**; narration density/pacing is a story-quality gap. Phase 4 remains **IN PROGRESS** because only one scene image has been generated and imported. Phase 5 remains **IN PROGRESS** because human listening review and complete sound design are outstanding. Phase 6 remains **IN PROGRESS**; a complete episode has not yet been rendered and reviewed.
 - **Next owner-priority milestone:** complete one rendered horror episode. Generate/import images for all remaining scenes, review and approve the required visual and narration assets, render the 16:9 master through the approved-asset pipeline, then validate actual playback and FFprobe streams. Do not move to vertical teaser or publishing work ahead of this milestone.
+
+
+
+### Kavyansh complete-episode validation and teaser/story quality fixes — 2026-12-20
+
+**Owner-provided WSL evidence:** at HEAD `6f34558`, kavyansh reports `ruff check .` clean and `pytest -q` → 120 passed. Project 9's complete master was rendered at `outputs/projects/9/exports/episode-master.mp4`: 1920×1080, 24 fps, H.264 video + AAC audio, 210.0 seconds, 5,040 frames, full decode successful; SHA-256 `5dac556d3bdbe13083823b21d1c57ff4d91e3327ea9f3ad408c9e706e92df65c`. This is user-reported WSL verification, not a render executed by this GitHub editing session.
+
+The first teaser attempt returned HTTP 409 because fewer than two approved pre-payoff frames were selected. Two defects are addressed in the following code increment:
+
+- **Teaser duration allocation:** reserve at least a small duration for later eligible scenes, rather than allowing a long first scene to consume the complete teaser budget. Existing short-scene behavior (12 s + 3 s for a 15 s budget) is retained; a regression case covers 60/45/45/60-second scenes with a 30-second teaser budget. Caption generation continues to call the same timeline builder, preserving scene selection and timing.
+- **Live story production quality:** retain permissive base Pydantic contracts for fixtures/manual packages, but enforce stricter requirements at the Ollama live-generation boundary: at least one ordered FearBeat per scene, at least one valid planted-clue/later-payoff SuspenseBeat, and narration density of at least 2 spoken words per second (120 words/minute) in every scene. Prompt guidance targets approximately 120–150 spoken words/minute. Invalid or sparse outputs enter the existing bounded validation/retry loop instead of being accepted silently.
+
+The kavyansh teaser remains unverified until the owner pulls the fix, regenerates the story, generates and approves eligible scene stills, renders the teaser, and checks FFprobe, captions, frames and playback. Do not claim WSL tests or a successful teaser from the code push alone.
 
