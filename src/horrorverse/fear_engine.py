@@ -83,7 +83,16 @@ def validate_fear_profile(
 ) -> FearProfile:
     """Validate scene placement and enforce playback safety independent of preset."""
     settings = controls or MobilePlaybackControls()
+    preset = FEAR_PRESETS[profile.preset]
+    total_minutes = max(sum(scene_durations.values()) / 60, 1 / 60)
+    beat_rate = len(profile.beats) / total_minutes
+    if beat_rate > float(preset["max_beats_per_minute"]):
+        raise ValueError("Fear beat density exceeds the selected preset limit")
     for beat in profile.beats:
+        if beat.intensity > int(preset["max_beat_intensity"]):
+            raise ValueError("Fear beat intensity exceeds the selected preset limit")
+        if not beat.requires_human_approval:
+            raise ValueError("Every fear beat must require human approval")
         duration = scene_durations.get(beat.scene_number)
         if duration is None:
             raise ValueError(f"Fear beat references unknown scene {beat.scene_number}")
