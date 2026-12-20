@@ -193,10 +193,12 @@ class StoryGenerateRequest(BaseModel):
 
 class StoryNarrationRequest(BaseModel):
     story_package: dict[str, Any]
+    voice: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class SpeechPreviewRequest(BaseModel):
     text: str = Field(min_length=1, max_length=5000)
+    voice: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class SocialCampaignPreviewRequest(BaseModel):

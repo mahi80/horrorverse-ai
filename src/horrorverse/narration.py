@@ -6,10 +6,17 @@ import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 from horrorverse.audio import AudioMixError, AudioSegment, mix_scene_audio
 from horrorverse.story import StoryPackage
-from horrorverse.tts import PiperTTSProvider
+from horrorverse.tts import SpeechResult
+
+
+class SpeechProvider(Protocol):
+    """Any local TTS adapter that can synthesize a scene to a WAV file."""
+
+    def synthesize(self, text: str, output_path: Path) -> SpeechResult: ...
 
 
 class NarrationError(RuntimeError):
@@ -47,7 +54,7 @@ def _audio_duration(path: Path, ffprobe: str) -> float:
 
 def render_story_narration(
     story: StoryPackage,
-    provider: PiperTTSProvider,
+    provider: SpeechProvider,
     output_dir: Path,
     output_path: Path,
     *,

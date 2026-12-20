@@ -58,7 +58,7 @@ from horrorverse.social_campaign import build_social_campaign
 from horrorverse.social_teaser import render_social_teaser, write_social_teaser_captions
 from horrorverse.story import StoryPackage
 from horrorverse.story_store import get_project_story_package
-from horrorverse.tts import PiperTTSProvider, TTSError
+from horrorverse.tts import MayaTTSProvider, PiperTTSProvider, TTSError
 
 app = FastAPI(title=settings.app_name, version="0.2.0")
 
@@ -116,6 +116,7 @@ def capabilities() -> dict:
         "image_to_video": "adapter-ready",
         "voice_and_sound": {
             "local_piper_preview": "available_when_configured",
+            "local_maya_preview": "available_when_configured",
             "scene_narration": "approval_gated",
             "dialogue_casting": "not_implemented",
         },
@@ -197,10 +198,44 @@ def local_runtime_diagnostics() -> dict:
         except (OSError, ValueError):
             piper["status"] = "configuration_invalid"
 
+    maya = {
+        "status": "not_configured",
+        "python_configured": bool(settings.maya_python_executable),
+        "python_executable_available": False,
+        "worker_script_available": False,
+        "model_id": settings.maya_model_id,
+        "default_voice": settings.maya_default_voice,
+    }
+    if settings.maya_python_executable:
+        try:
+            maya_provider = MayaTTSProvider(
+                settings.maya_python_executable,
+                voice=settings.maya_default_voice,
+                model_id=settings.maya_model_id,
+                language=settings.maya_language,
+                worker_script=settings.maya_worker_script,
+                max_seats=settings.maya_max_seats,
+                timeout_seconds=settings.maya_timeout_seconds,
+            )
+            maya["python_executable_available"] = (
+                shutil.which(settings.maya_python_executable) is not None
+            )
+            maya["worker_script_available"] = maya_provider.worker_script.is_file()
+            if maya_provider.available():
+                maya["status"] = "ready"
+            elif not maya["python_executable_available"]:
+                maya["status"] = "python_missing"
+            else:
+                maya["status"] = "worker_script_missing"
+        except (OSError, ValueError):
+            maya["status"] = "configuration_invalid"
+
     return {
         "ollama": ollama,
         "comfyui": comfyui,
         "piper": piper,
+        "maya": maya,
+        "selected_tts_provider": settings.tts_provider.strip().lower(),
         "media_tools": {
             "ffmpeg_available": shutil.which("ffmpeg") is not None,
             "ffprobe_available": shutil.which("ffprobe") is not None,
@@ -850,26 +885,73 @@ def generate_project_story(
     return story.model_dump(mode="json")
 
 
+def _selected_tts_provider_name() -> str:
+    return settings.tts_provider.strip().lower()
+
+
+def _local_tts_provider(voice: str | None = None) -> PiperTTSProvider | MayaTTSProvider:
+    provider_name = _selected_tts_provider_name()
+    if provider_name == "piper":
+        if settings.piper_model_path is None:
+            raise HTTPException(
+                status_code=503,
+                detail="Configure PIPER_MODEL_PATH and install Piper with a local voice model",
+            )
+        return PiperTTSProvider(
+            settings.piper_model_path,
+            executable=settings.piper_executable,
+        )
+    if provider_name == "maya":
+        if not settings.maya_python_executable:
+            raise HTTPException(
+                status_code=503,
+                detail="Configure MAYA_PYTHON_EXECUTABLE with a Maya 2 Native virtual environment",
+            )
+        try:
+            provider = MayaTTSProvider(
+                settings.maya_python_executable,
+                voice=voice or settings.maya_default_voice,
+                model_id=settings.maya_model_id,
+                language=settings.maya_language,
+                worker_script=settings.maya_worker_script,
+                max_seats=settings.maya_max_seats,
+                timeout_seconds=settings.maya_timeout_seconds,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        if not provider.available():
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "Maya 2 Native runtime is unavailable; check MAYA_PYTHON_EXECUTABLE "
+                    "and the worker script"
+                ),
+            )
+        return provider
+    raise HTTPException(
+        status_code=503,
+        detail=f"Unsupported TTS_PROVIDER: {settings.tts_provider}",
+    )
+
+
 @app.post("/api/v1/voice/preview")
 def preview_local_voice(payload: SpeechPreviewRequest):
-    """Synthesize one local voice preview when a Piper voice is configured."""
-    if settings.piper_model_path is None:
-        raise HTTPException(
-            status_code=503,
-            detail="Configure PIPER_MODEL_PATH and install Piper with a local voice model",
-        )
+    """Synthesize one local voice preview with the configured TTS provider."""
+    provider_name = _selected_tts_provider_name()
+    voice = payload.voice or (
+        settings.maya_default_voice if provider_name == "maya" else None
+    )
     output_path = (
         settings.output_dir / "previews" / f"voice-preview-{uuid4().hex}.wav"
     )
     try:
-        result = PiperTTSProvider(
-            settings.piper_model_path,
-            executable=settings.piper_executable,
-        ).synthesize(payload.text, output_path)
+        result = _local_tts_provider(payload.voice).synthesize(payload.text, output_path)
     except TTSError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {
         "status": "generated",
+        "provider": provider_name,
+        "voice": voice,
         "output_path": result.output_path.as_posix(),
         "character_count": result.character_count,
     }
@@ -878,22 +960,19 @@ def preview_local_voice(payload: SpeechPreviewRequest):
 @app.post("/api/v1/voice/render-story")
 def render_local_story_narration(payload: StoryNarrationRequest):
     """Synthesize each scene's narration and assemble a timed episode audio track."""
-    if settings.piper_model_path is None:
-        raise HTTPException(
-            status_code=503,
-            detail="Configure PIPER_MODEL_PATH and install Piper with a local voice model",
-        )
+    provider_name = _selected_tts_provider_name()
+    voice = payload.voice or (
+        settings.maya_default_voice if provider_name == "maya" else None
+    )
     try:
+        provider = _local_tts_provider(payload.voice)
         story = StoryPackage.model_validate(payload.story_package)
         render_id = uuid4().hex
         render_dir = settings.output_dir / "previews" / "narration" / render_id
         output_path = settings.output_dir / "previews" / f"story-narration-{render_id}.m4a"
         result = render_story_narration(
             story,
-            PiperTTSProvider(
-                settings.piper_model_path,
-                executable=settings.piper_executable,
-            ),
+            provider,
             render_dir,
             output_path,
         )
@@ -903,6 +982,8 @@ def render_local_story_narration(payload: StoryNarrationRequest):
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {
         "status": "generated",
+        "provider": provider_name,
+        "voice": voice,
         "output_path": result.output_path.as_posix(),
         "scene_audio_paths": [path.as_posix() for path in result.scene_audio_paths],
         "duration_seconds": result.total_duration_seconds,
@@ -921,12 +1002,12 @@ def render_project_narration(
 ):
     """Render scene-aligned narration and store it as a pending-review asset."""
     _require_project(db, project_id)
-    if settings.piper_model_path is None:
-        raise HTTPException(
-            status_code=503,
-            detail="Configure PIPER_MODEL_PATH and install Piper with a local voice model",
-        )
+    provider_name = _selected_tts_provider_name()
+    voice = payload.voice or (
+        settings.maya_default_voice if provider_name == "maya" else None
+    )
     try:
+        provider = _local_tts_provider(payload.voice)
         story = StoryPackage.model_validate(payload.story_package)
         ensure_story_approved(db, project_id)
         _validate_story_matches_project(db, project_id, story)
@@ -935,10 +1016,7 @@ def render_project_narration(
         output_path = settings.output_dir / "previews" / f"story-narration-{render_id}.m4a"
         result = render_story_narration(
             story,
-            PiperTTSProvider(
-                settings.piper_model_path,
-                executable=settings.piper_executable,
-            ),
+            provider,
             render_dir,
             output_path,
         )
@@ -951,7 +1029,10 @@ def render_project_narration(
                 "render_id": render_id,
                 "duration_seconds": result.total_duration_seconds,
                 "scene_audio_paths": [path.as_posix() for path in result.scene_audio_paths],
+                "tts_provider": provider_name,
+                "voice": voice,
             },
+            source_label=f"local_{provider_name}",
         )
     except (ValidationError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

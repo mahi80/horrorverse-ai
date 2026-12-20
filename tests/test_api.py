@@ -242,3 +242,187 @@ def test_local_runtime_diagnostics_distinguishes_missing_model_and_offline_servi
     assert result["comfyui"]["status"] == "offline"
     assert result["piper"]["status"] == "not_configured"
     assert result["media_tools"]["ffmpeg_available"] is False
+
+
+def _maya_fake_provider(monkeypatch, *, available=True, voice_seen=None):
+    class FakeSpeechResult:
+        output_path = None
+        character_count = 6
+
+    class FakeMaya:
+        def __init__(
+            self,
+            python_executable,
+            *,
+            voice,
+            model_id,
+            language,
+            worker_script,
+            max_seats,
+            timeout_seconds,
+        ):
+            assert python_executable == "/opt/maya/bin/python"
+            assert model_id == "maya-research/maya2-native"
+            assert language == "hi"
+            assert worker_script is None
+            assert max_seats == 1
+            assert timeout_seconds == 900
+            self.voice = voice
+            if voice_seen is not None:
+                voice_seen.append(voice)
+
+        def available(self):
+            return available
+
+        def synthesize(self, text, output_path):
+            assert text == "नमस्ते"
+            result = FakeSpeechResult()
+            result.output_path = output_path
+            result.character_count = len(text)
+            return result
+
+    monkeypatch.setattr("horrorverse.api.MayaTTSProvider", FakeMaya)
+    return FakeMaya
+
+
+def test_voice_preview_uses_maya_provider_with_voice_selection(tmp_path, monkeypatch):
+    from horrorverse.api import settings
+
+    voices = []
+    _maya_fake_provider(monkeypatch, voice_seen=voices)
+    monkeypatch.setattr(settings, "tts_provider", "maya")
+    monkeypatch.setattr(settings, "maya_python_executable", "/opt/maya/bin/python")
+    monkeypatch.setattr(settings, "maya_worker_script", None)
+    monkeypatch.setattr(settings, "maya_max_seats", 1)
+    monkeypatch.setattr(settings, "maya_timeout_seconds", 900)
+    monkeypatch.setattr(settings, "output_dir", tmp_path / "outputs")
+
+    response = client.post(
+        "/api/v1/voice/preview",
+        json={"text": "नमस्ते", "voice": "Malini"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "generated"
+    assert body["provider"] == "maya"
+    assert body["voice"] == "Malini"
+    assert body["character_count"] == 6
+    assert voices == ["Malini"]
+
+
+def test_voice_preview_maya_defaults_to_vasant(tmp_path, monkeypatch):
+    from horrorverse.api import settings
+
+    voices = []
+    _maya_fake_provider(monkeypatch, voice_seen=voices)
+    monkeypatch.setattr(settings, "tts_provider", "maya")
+    monkeypatch.setattr(settings, "maya_python_executable", "/opt/maya/bin/python")
+    monkeypatch.setattr(settings, "maya_default_voice", "Vasant")
+    monkeypatch.setattr(settings, "maya_worker_script", None)
+    monkeypatch.setattr(settings, "output_dir", tmp_path / "outputs")
+
+    response = client.post("/api/v1/voice/preview", json={"text": "नमस्ते"})
+    assert response.status_code == 200
+    assert response.json()["voice"] == "Vasant"
+    assert voices == ["Vasant"]
+
+
+def test_voice_preview_maya_requires_configured_runtime(monkeypatch):
+    from horrorverse.api import settings
+
+    monkeypatch.setattr(settings, "tts_provider", "maya")
+    monkeypatch.setattr(settings, "maya_python_executable", None)
+    response = client.post("/api/v1/voice/preview", json={"text": "नमस्ते"})
+    assert response.status_code == 503
+    assert "MAYA_PYTHON_EXECUTABLE" in response.json()["detail"]
+
+    _maya_fake_provider(monkeypatch, available=False)
+    monkeypatch.setattr(settings, "maya_python_executable", "/opt/maya/bin/python")
+    response = client.post("/api/v1/voice/preview", json={"text": "नमस्ते"})
+    assert response.status_code == 503
+    assert "unavailable" in response.json()["detail"]
+
+
+def test_story_voice_render_uses_maya_voice_without_changing_response_shape(
+    tmp_path, monkeypatch
+):
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    from test_story import _valid_package
+
+    from horrorverse.api import settings
+    from horrorverse.story import StoryPackage
+
+    voices = []
+    _maya_fake_provider(monkeypatch, voice_seen=voices)
+    monkeypatch.setattr(settings, "tts_provider", "maya")
+    monkeypatch.setattr(settings, "maya_python_executable", "/opt/maya/bin/python")
+    monkeypatch.setattr(settings, "maya_worker_script", None)
+    monkeypatch.setattr(settings, "output_dir", tmp_path / "outputs")
+    scene_audio = tmp_path / "scene-001.wav"
+    output = tmp_path / "story.m4a"
+
+    def fake_render(story, provider, render_dir, output_path):
+        assert isinstance(story, StoryPackage)
+        assert provider.voice == "Malini"
+        return SimpleNamespace(
+            output_path=output,
+            scene_audio_paths=(scene_audio,),
+            total_duration_seconds=60.0,
+        )
+
+    with patch("horrorverse.api.render_story_narration", side_effect=fake_render):
+        response = client.post(
+            "/api/v1/voice/render-story",
+            json={"story_package": _valid_package(), "voice": "Malini"},
+        )
+    assert response.status_code == 200
+    assert response.json()["provider"] == "maya"
+    assert response.json()["voice"] == "Malini"
+    assert response.json()["duration_seconds"] == 60.0
+    assert voices == ["Malini"]
+
+
+def test_local_runtime_diagnostics_reports_maya_readiness(tmp_path, monkeypatch):
+    from horrorverse.api import settings
+
+    worker = tmp_path / "maya_tts_worker.py"
+    worker.write_text("# worker", encoding="utf-8")
+    monkeypatch.setattr(settings, "tts_provider", "maya")
+    monkeypatch.setattr(settings, "maya_python_executable", "/opt/maya/bin/python")
+    monkeypatch.setattr(settings, "maya_worker_script", worker)
+    monkeypatch.setattr("shutil.which", lambda executable: f"/usr/bin/{executable}")
+
+    class FakeOllama:
+        def __init__(self, **kwargs):
+            pass
+
+        def list_models(self):
+            return []
+
+    class FakeComfyUI:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def health(self):
+            return False
+
+    class FakeMaya:
+        def __init__(self, python_executable, **kwargs):
+            assert python_executable == "/opt/maya/bin/python"
+            self.worker_script = worker
+
+        def available(self):
+            return True
+
+    monkeypatch.setattr("horrorverse.api.OllamaStoryProvider", FakeOllama)
+    monkeypatch.setattr("horrorverse.api.ComfyUIClient", FakeComfyUI)
+    monkeypatch.setattr("horrorverse.api.MayaTTSProvider", FakeMaya)
+
+    response = client.get("/api/v1/diagnostics/local-runtime")
+    assert response.status_code == 200
+    result = response.json()
+    assert result["maya"]["status"] == "ready"
+    assert result["maya"]["default_voice"] == "Vasant"
+    assert result["selected_tts_provider"] == "maya"

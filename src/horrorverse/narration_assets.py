@@ -23,6 +23,7 @@ def import_narration_track(
     source_path: Path,
     asset_root: Path,
     generation_metadata: dict | None = None,
+    source_label: str = "local_piper",
 ) -> AssetRecord:
     """Copy a rendered narration mix into immutable, pending-review project storage."""
     source = source_path.expanduser().resolve()
@@ -63,7 +64,7 @@ def import_narration_track(
             "review_status": "pending",
             "reviewer": None,
             "review_notes": None,
-            "source": "local_piper",
+            "source": source_label,
             "sha256": digest,
             "generation": generation_metadata or {},
         },
