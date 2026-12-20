@@ -14,6 +14,7 @@ from horrorverse.asset_pipeline import (
     approved_scene_timeline,
     import_comfyui_image,
     review_asset,
+    ensure_story_approved,
 )
 from horrorverse.config import settings
 from horrorverse.database import check_database_connection, get_db
@@ -649,6 +650,7 @@ def render_project_narration(
         )
     try:
         story = StoryPackage.model_validate(payload.story_package)
+        ensure_story_approved(db, project_id)
         _validate_story_matches_project(db, project_id, story)
         render_id = uuid4().hex
         render_dir = settings.output_dir / "previews" / "narration" / render_id
