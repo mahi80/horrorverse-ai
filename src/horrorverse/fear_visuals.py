@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from horrorverse.comfyui import ComfyUIClient
-from horrorverse.fear_engine import FearBeat, VisualCue
+from horrorverse.fear_engine import FearBeat, FearType, VisualCue
 from horrorverse.story import StoryCharacter, StoryScene
 
 VISUAL_CUE_DIRECTION = {
@@ -25,6 +25,20 @@ SEED_TOKEN = "{{HORRORVERSE_SEED}}"
 
 class FearVisualError(RuntimeError):
     """Raised when a fear visual workflow cannot be prepared or inspected."""
+
+
+def default_scene_visual_beat(scene: StoryScene) -> FearBeat:
+    """Provide restrained psychological visual direction for non-scare scenes."""
+    return FearBeat(
+        scene_number=scene.scene_number,
+        offset_seconds=0,
+        fear_type=FearType.PSYCHOLOGICAL,
+        intensity=3,
+        setup=f"Visual context: {scene.purpose}",
+        visual_event=scene.visual_prompt,
+        visual_cue=VisualCue.HOLD_ON_EMPTY_FRAME,
+        audio_cue="low_ambient_tension",
+    )
 
 
 def build_fear_visual_prompt(
