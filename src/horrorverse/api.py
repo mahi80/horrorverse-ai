@@ -18,7 +18,7 @@ from horrorverse.fear_engine import MobilePlaybackControls, mobile_playback_conf
 from horrorverse.ffmpeg import FFmpegRenderer, RenderError
 from horrorverse.models import ProjectRecord
 from horrorverse.narration import NarrationError, render_story_narration
-from horrorverse.narration_assets import approved_narration_path
+from horrorverse.narration_assets import approved_narration_path, import_narration_track
 from horrorverse.schemas import (
     ApprovedRenderRequest,
     AssetRead,
@@ -523,3 +523,53 @@ def render_local_story_narration(payload: StoryNarrationRequest):
         "scene_audio_paths": [path.as_posix() for path in result.scene_audio_paths],
         "duration_seconds": result.total_duration_seconds,
     }
+
+
+@app.post(
+    "/api/v1/projects/{project_id}/voice/render-narration",
+    response_model=AssetRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def render_project_narration(
+    project_id: int,
+    payload: StoryNarrationRequest,
+    db: DbSession,
+):
+    """Render scene-aligned narration and store it as a pending-review asset."""
+    _require_project(db, project_id)
+    if settings.piper_model_path is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Configure PIPER_MODEL_PATH and install Piper with a local voice model",
+        )
+    try:
+        story = StoryPackage.model_validate(payload.story_package)
+        render_id = uuid4().hex
+        render_dir = settings.output_dir / "previews" / "narration" / render_id
+        output_path = settings.output_dir / "previews" / f"story-narration-{render_id}.m4a"
+        result = render_story_narration(
+            story,
+            PiperTTSProvider(
+                settings.piper_model_path,
+                executable=settings.piper_executable,
+            ),
+            render_dir,
+            output_path,
+        )
+        return import_narration_track(
+            db,
+            project_id=project_id,
+            source_path=result.output_path,
+            asset_root=settings.output_dir,
+            generation_metadata={
+                "render_id": render_id,
+                "duration_seconds": result.total_duration_seconds,
+                "scene_audio_paths": [path.as_posix() for path in result.scene_audio_paths],
+            },
+        )
+    except (ValidationError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except (NarrationError, TTSError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except AssetPipelineError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
