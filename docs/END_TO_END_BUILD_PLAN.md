@@ -1,0 +1,420 @@
+# HORRORVERSE AI — End-to-End Ubuntu Build and Delivery Plan
+
+**Repository:** https://github.com/mahi80/horrorverse-ai  
+**Target environment:** Ubuntu 24.04 on WSL 2, Python 3.12, NVIDIA GeForce RTX 4080 Laptop GPU (approximately 12 GB VRAM), 32 GB system RAM  
+**Product goal:** A local-first horror-story production studio that creates complete YouTube episodes and derives Instagram/Facebook short-form promotional edits.
+
+This document is the implementation source of truth for the next build phases. Execute one phase at a time. After each phase, run its checks, update this plan with actual results, and commit the code and documentation to `main`. Do not claim a phase is complete until its acceptance checks pass on the user's Ubuntu machine or in CI.
+
+---
+
+## 1. Product scope and operating principles
+
+### Intended workflow
+
+1. Create a horror episode project from a premise, target duration, language, tone, and visual style.
+2. Generate and edit a complete script with a coherent beginning, escalation, climax, and ending.
+3. Break the script into scenes and shots with narration, visual prompts, timing, and sound cues.
+4. Define reusable character/location/style references to preserve continuity across scenes.
+5. Generate still images locally; optionally animate selected shots when the installed GPU model supports it.
+6. Generate narration, dialogue, ambience, and effects using local tools where practical.
+7. Assemble the episode using FFmpeg, with subtitles, transitions, music/effects, and credits.
+8. Render a complete 16:9 YouTube master and derive 9:16 short promotional edits for Instagram/Facebook.
+9. Review every output in a human approval stage.
+10. Export files and metadata. Social publishing is a later optional integration using official APIs and explicit per-post approval.
+
+### Non-negotiable principles
+
+- Local-first; no paid API is required for the core workflow.
+- Do not download huge model weights during the base installer.
+- Keep model weights, generated media, secrets, and logs out of Git.
+- Use PostgreSQL for project metadata and workflow state; store large media files on the local filesystem.
+- Do not expose the development API to the public internet by default.
+- No automatic social posting. Require user review and confirmation.
+- Use pinned/compatible dependency ranges and record tested versions.
+- Every phase must have tests, documentation, and a Git commit.
+- Prefer small, replaceable provider adapters over coupling the application to one model.
+
+---
+
+## 2. Current machine and repository baseline
+
+The initial Ubuntu diagnostic reported:
+
+- Ubuntu 24.04.1 LTS on WSL.
+- Python 3.12.3.
+- NVIDIA GeForce RTX 4080 with approximately 12 GB VRAM visible through WSL.
+- PostgreSQL 16.16 installed and accepting connections after the bootstrap.
+- FFmpeg 6.1.1 installed.
+- FastAPI, SQLAlchemy, Psycopg 3, and Alembic installed.
+- Initial API test suite: 3 passed.
+
+The base installer has since been extended to create a local PostgreSQL role/database and write a generated connection string to the ignored `.env` file. The database connection module and `/health/database` endpoint have been added. Verify these on the machine before building on them.
+
+**Known limitations at this baseline:**
+
+- PostgreSQL connectivity exists, but project records are not yet persisted.
+- Alembic is installed, but migration configuration and first migration are not yet implemented.
+- The API is a starter, not the finished studio UI.
+- Story/image/video/audio providers are adapter contracts or planned; they are not yet production integrations.
+- PyTorch, Diffusers, model weights, and GPU inference have deliberately not been installed by the base bootstrap.
+- Social publishing is not implemented.
+
+---
+
+## 3. Phase 0 — Verify and stabilize the Ubuntu workstation
+
+### Run from Ubuntu
+
+```bash
+cd ~/horrorverse-ai
+git pull
+chmod +x scripts/install-ubuntu.sh scripts/ubuntu-system-check.sh
+./scripts/ubuntu-system-check.sh
+```
+
+If the environment is not installed or the installer needs to be rerun:
+
+```bash
+./scripts/install-ubuntu.sh
+```
+
+### Verify
+
+```bash
+pg_isready
+psql --version
+ffmpeg -version | head -n 1
+python3 --version
+nvidia-smi
+source .venv/bin/activate
+pytest
+```
+
+### Acceptance criteria
+
+- PostgreSQL reports accepting connections.
+- The local `.env` exists and is not tracked by Git.
+- The database health endpoint can execute `SELECT 1`.
+- FFmpeg runs.
+- GPU is visible from WSL.
+- Tests pass.
+
+Do not put the contents of `.env` or credentials in a diagnostic report, issue, screenshot, or commit.
+
+---
+
+## 4. Phase 1 — Complete database foundation
+
+### Implementation
+
+1. Configure SQLAlchemy 2.x session management and a request-scoped database dependency.
+2. Configure Alembic to read the application's database URL safely from environment settings.
+3. Create the initial migration for:
+   - `projects`: title, premise, status, target platforms, visual style, language, target duration, timestamps.
+   - `characters`: project, name, description, visual reference metadata.
+   - `scenes`: project, sequence number, narration, visual prompt, duration, sound notes, status.
+   - `assets`: project/scene relation, asset type, local relative path, checksum, metadata.
+   - `jobs`: job type, state, progress, error summary, start/end timestamps.
+4. Add indexes and foreign keys; use cascading behavior deliberately.
+5. Add repository/service layers; keep SQL out of API route functions.
+6. Add CRUD endpoints for projects, characters, and scenes.
+7. Add tests using a dedicated test database or isolated transaction strategy.
+8. Add database backup and restore instructions.
+
+### Acceptance criteria
+
+- `alembic upgrade head` creates the schema from an empty database.
+- A project can be created, read, updated, and deleted through the API.
+- Scenes and characters remain after API restart.
+- Tests do not modify the user's development database.
+- Migration downgrade/upgrade behavior is documented and tested where safe.
+
+---
+
+## 5. Phase 2 — Local AI runtime and model selection
+
+### First inspect the actual GPU runtime
+
+```bash
+nvidia-smi
+source .venv/bin/activate
+python -c "import sys; print(sys.version)"
+```
+
+Install PyTorch only after checking the current official PyTorch selector for a CUDA wheel compatible with the installed NVIDIA driver:
+
+https://pytorch.org/get-started/locally/
+
+Then verify:
+
+```bash
+python -c "import torch; print('Torch:', torch.__version__); print('CUDA:', torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU fallback')"
+```
+
+### Runtime strategy
+
+- Use a local LLM runtime for script drafting and scene planning. Evaluate a small quantized instruction model first; compare output quality, RAM/VRAM use, latency, and license.
+- Use a local image-generation pipeline with a model that fits the 12 GB VRAM budget using appropriate precision, resolution, and memory-saving settings.
+- Start with still images. Use FFmpeg motion effects (pan, zoom, parallax where possible) for reliable episode production.
+- Treat image-to-video as optional and experimental until a model is proven to fit the hardware.
+- Cache models and generated intermediates outside the repository.
+- Add a capability check and CPU/fallback behavior where feasible.
+
+### Model governance
+
+For every model, document its exact name, source, license, disk footprint, VRAM requirement, tested settings, and any restrictions on commercial use. Never assume a model is commercially usable just because its weights are downloadable.
+
+### Acceptance criteria
+
+- GPU inference smoke test succeeds.
+- One short prompt produces a valid local output.
+- Memory usage and generation time are recorded.
+- No model weights or cache directories are committed.
+
+---
+
+## 6. Phase 3 — Story and screenplay engine
+
+### Implementation
+
+1. Define structured output schemas for episode outline, characters, scenes, shots, dialogue, narration, and sound cues.
+2. Generate a premise expansion and beat sheet.
+3. Generate a full script with a clear ending and target runtime.
+4. Add consistency checks for character names, scene ordering, unresolved plot threads, and duration.
+5. Allow manual editing and regeneration of selected sections.
+6. Store prompt/model/version metadata for reproducibility.
+7. Add a human approval state before storyboard generation.
+
+### Acceptance criteria
+
+- A sample premise generates a complete structured script.
+- Script has a beginning, middle, climax, and ending.
+- Scene numbering and references validate.
+- User can edit and save the script.
+- Script and edits persist in PostgreSQL.
+
+---
+
+## 7. Phase 4 — Storyboard, character continuity, and image generation
+
+### Implementation
+
+1. Create character bibles with stable descriptions and approved reference images.
+2. Create location and visual-style bibles.
+3. Generate a shot list from each scene.
+4. Build an image-provider interface and at least one local implementation.
+5. Add image dimensions, prompt, seed, model version, and generation parameters to asset metadata.
+6. Add retry, cancellation, and failure handling.
+7. Provide a gallery for selecting/rejecting/regenerating images.
+8. Keep accepted images as immutable versioned assets.
+
+### Acceptance criteria
+
+- Generate a storyboard for a short sample episode.
+- Reuse the same character reference across multiple scenes.
+- Failed image jobs can be retried without losing completed assets.
+- Generated image files are stored locally and their metadata is persisted.
+
+---
+
+## 8. Phase 5 — Voice, dialogue, and sound design
+
+### Implementation
+
+1. Define TTS and audio-provider interfaces.
+2. Evaluate local TTS voices and licenses before selecting a default.
+3. Support narration and per-character dialogue tracks.
+4. Generate or import ambience and sound effects from legally usable sources.
+5. Store audio assets with duration, sample rate, voice/model metadata, and scene relation.
+6. Add volume normalization and mixing through FFmpeg.
+7. Keep music/effects levels adjustable and avoid clipping.
+
+### Acceptance criteria
+
+- Produce a narration track for a sample scene.
+- Produce a mixed scene audio track.
+- Audio duration aligns with scene timing.
+- User can replace a voice or sound asset without rebuilding unrelated scenes.
+
+---
+
+## 9. Phase 6 — Video assembly and export
+
+### Implementation
+
+1. Build an FFmpeg-based renderer from scene assets and timeline metadata.
+2. Support 16:9 YouTube master output.
+3. Support 9:16 short-form edits derived from approved shots.
+4. Add subtitles, title cards, end cards, transitions, and audio mixing.
+5. Add render presets for resolution, frame rate, codec, bitrate, and quality.
+6. Validate output streams with FFprobe.
+7. Track render jobs, progress, logs, and recoverable failures.
+8. Keep source assets and final exports separate.
+
+### Acceptance criteria
+
+- Render a short end-to-end episode without manual FFmpeg command editing.
+- Render a vertical teaser from the same project.
+- Output files play correctly and pass FFprobe validation.
+- Re-rendering one scene does not require regenerating all scenes.
+
+---
+
+## 10. Phase 7 — Studio user interface and workflow
+
+Build a local web interface with these areas:
+
+1. Projects dashboard.
+2. New project wizard.
+3. Script editor.
+4. Character and location bible.
+5. Storyboard and image gallery.
+6. Voice/audio review.
+7. Timeline and render settings.
+8. Render queue and logs.
+9. Export/download area.
+10. Settings for model paths, GPU capability, and storage.
+
+Keep API and UI separated. The UI should show clear job states, errors, progress, and explicit review/approval actions.
+
+### Acceptance criteria
+
+A user can complete the workflow from project creation to exported episode without using the command line for normal production tasks.
+
+---
+
+## 11. Phase 8 — Platform-specific packaging and publishing
+
+### First release: export-only
+
+Generate:
+- YouTube full episode, thumbnail, title, description, and captions.
+- Instagram Reel teaser(s), captions, and CTA to the full YouTube episode.
+- Facebook Reel and optional full-episode export.
+
+### Later optional integrations
+
+Use official platform APIs only. Implement account connection, permission checks, token storage outside Git, upload status, retry behavior, and explicit user approval for every publish. Do not automate browser login or bypass platform restrictions.
+
+### Acceptance criteria
+
+- All platform exports are derived from the same approved episode.
+- Aspect ratios and durations are validated.
+- Publishing cannot occur without explicit confirmation.
+- No credentials or tokens are stored in source control.
+
+---
+
+## 12. Phase 9 — Security, reliability, and release readiness
+
+Implement and test:
+
+- Authentication for any non-loopback deployment.
+- Local-only binding by default.
+- File path validation and upload size/type limits.
+- No arbitrary shell command execution from user input.
+- Secret redaction in logs and API errors.
+- Safe handling of untrusted model output and uploaded media.
+- Job cancellation and cleanup.
+- Database backup/restore.
+- Disk-space checks and model cache controls.
+- Dependency/license inventory.
+- Error recovery and partial pipeline failures.
+- CI for lint, unit tests, and migration checks.
+
+### Acceptance criteria
+
+- Tests cover unauthorized access where authentication is enabled.
+- Invalid file paths and oversized uploads are rejected.
+- Provider failures do not corrupt project state.
+- Secrets are absent from logs and Git history.
+- CI is green on the release branch.
+
+---
+
+## 13. Standard developer commands
+
+### Pull latest changes
+
+```bash
+cd ~/horrorverse-ai && git pull
+```
+
+### Install/update system and Python dependencies
+
+```bash
+cd ~/horrorverse-ai && git pull && chmod +x scripts/install-ubuntu.sh && ./scripts/install-ubuntu.sh
+```
+
+### Activate environment and run API
+
+```bash
+cd ~/horrorverse-ai
+source .venv/bin/activate
+uvicorn horrorverse.api:app --reload
+```
+
+### Run checks
+
+```bash
+cd ~/horrorverse-ai
+source .venv/bin/activate
+pytest
+ruff check .
+```
+
+### Review and commit code changes
+
+```bash
+git status
+git diff
+git add <specific-files>
+git commit -m "Describe the change"
+git push
+```
+
+Do not blindly use `git add .` when logs, generated media, secrets, or local experiments may be present.
+
+---
+
+## 14. Required Git workflow for every implementation phase
+
+For each phase:
+
+1. Inspect the existing repository and avoid replacing working code blindly.
+2. Create a small, coherent implementation with tests.
+3. Update this plan's status and add a short changelog entry below.
+4. Run formatting, lint, unit tests, and any relevant integration checks.
+5. Record which checks actually ran and their results.
+6. Commit code, tests, and documentation to GitHub.
+7. Provide the user with the exact one-line `git pull` and any install/run command required.
+8. Never report success for checks that were not executed.
+
+### Status legend
+
+- `NOT STARTED`: no implementation yet.
+- `IN PROGRESS`: implementation underway.
+- `IMPLEMENTED`: code exists but acceptance checks may remain.
+- `VERIFIED`: acceptance checks passed in the target environment.
+
+### Phase status
+
+| Phase | Scope | Initial status |
+|---|---|---|
+| 0 | Ubuntu workstation verification | IMPLEMENTED — initial installer and diagnostics exist; re-verify after latest changes |
+| 1 | PostgreSQL schema, migrations, persistent CRUD | NOT STARTED |
+| 2 | Local AI runtime and model validation | NOT STARTED |
+| 3 | Story and screenplay engine | NOT STARTED |
+| 4 | Storyboard and image generation | NOT STARTED |
+| 5 | Voice and sound | NOT STARTED |
+| 6 | FFmpeg video assembly | NOT STARTED |
+| 7 | Studio UI | NOT STARTED |
+| 8 | Platform exports and optional publishing | NOT STARTED |
+| 9 | Security and release readiness | NOT STARTED |
+
+---
+
+## 15. Changelog
+
+- 2026-12-20: Initial end-to-end delivery plan created from the current repository and Ubuntu diagnostic baseline.
