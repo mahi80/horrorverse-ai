@@ -8,11 +8,13 @@ from horrorverse.models import CharacterRecord, ProjectRecord, SceneRecord
 from horrorverse.schemas import (
     CharacterCreate,
     CharacterRead,
+    CharacterUpdate,
     CreateProjectRequest,
     ProjectRead,
     ProjectUpdate,
     SceneCreate,
     SceneRead,
+    SceneUpdate,
 )
 
 app = FastAPI(title=settings.app_name, version="0.2.0")
@@ -136,3 +138,70 @@ def list_scenes(project_id: int, db: Session = Depends(get_db)):
     return db.scalars(
         select(SceneRecord).where(SceneRecord.project_id == project_id).order_by(SceneRecord.sequence_number)
     ).all()
+
+
+
+@app.patch("/api/v1/projects/{project_id}/characters/{character_id}", response_model=CharacterRead)
+def update_character(project_id: int, character_id: int, payload: CharacterUpdate, db: Session = Depends(get_db)):
+    character = db.scalar(
+        select(CharacterRecord).where(
+            CharacterRecord.id == character_id,
+            CharacterRecord.project_id == project_id,
+        )
+    )
+    if character is None:
+        raise HTTPException(status_code=404, detail="Character not found")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        if value is not None:
+            setattr(character, key, value)
+    db.commit()
+    db.refresh(character)
+    return character
+
+
+@app.delete("/api/v1/projects/{project_id}/characters/{character_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_character(project_id: int, character_id: int, db: Session = Depends(get_db)):
+    character = db.scalar(
+        select(CharacterRecord).where(
+            CharacterRecord.id == character_id,
+            CharacterRecord.project_id == project_id,
+        )
+    )
+    if character is None:
+        raise HTTPException(status_code=404, detail="Character not found")
+    db.delete(character)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.patch("/api/v1/projects/{project_id}/scenes/{scene_id}", response_model=SceneRead)
+def update_scene(project_id: int, scene_id: int, payload: SceneUpdate, db: Session = Depends(get_db)):
+    scene = db.scalar(
+        select(SceneRecord).where(
+            SceneRecord.id == scene_id,
+            SceneRecord.project_id == project_id,
+        )
+    )
+    if scene is None:
+        raise HTTPException(status_code=404, detail="Scene not found")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        if value is not None:
+            setattr(scene, key, value)
+    db.commit()
+    db.refresh(scene)
+    return scene
+
+
+@app.delete("/api/v1/projects/{project_id}/scenes/{scene_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_scene(project_id: int, scene_id: int, db: Session = Depends(get_db)):
+    scene = db.scalar(
+        select(SceneRecord).where(
+            SceneRecord.id == scene_id,
+            SceneRecord.project_id == project_id,
+        )
+    )
+    if scene is None:
+        raise HTTPException(status_code=404, detail="Scene not found")
+    db.delete(scene)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
