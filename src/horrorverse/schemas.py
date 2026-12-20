@@ -168,3 +168,12 @@ class AssetRead(BaseModel):
     relative_path: str
     checksum: str | None
     metadata_json: dict[str, Any]
+
+
+
+class ApprovedRenderRequest(BaseModel):
+    width: int = Field(default=1920, ge=16, le=3840)
+    height: int = Field(default=1080, ge=16, le=2160)
+    fps: int = Field(default=24, ge=1, le=60)
+    fit_mode: str = Field(default="cover", pattern="^(contain|cover)$")
+    transition_seconds: float = Field(default=0, ge=0, le=5)
