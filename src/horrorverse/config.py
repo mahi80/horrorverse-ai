@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     port: int = 8000
     output_dir: Path = Path("outputs")
     comfyui_output_dir: Path = Path.home() / "ComfyUI" / "output"
+    comfyui_base_url: str = "http://127.0.0.1:8188"
+    comfyui_workflow_path: Path | None = None
     piper_executable: str = "piper"
     piper_model_path: Path | None = None
     ollama_base_url: str = "http://127.0.0.1:11434"
