@@ -9,6 +9,7 @@ from horrorverse.asset_pipeline import review_asset
 from horrorverse.models import AssetRecord, Base, ProjectRecord, SceneRecord
 from horrorverse.social_teaser import (
     build_social_teaser_timeline,
+    render_social_teaser,
     write_social_teaser_captions,
 )
 from horrorverse.story import StoryPackage
@@ -146,3 +147,27 @@ def test_teaser_captions_follow_approved_pre_payoff_scene_timing(teaser_db):
     assert "स्टेशन पर हवा अचानक थम जाती है" in text
     assert "पूरी कहानी YouTube पर देखें" in text
     assert "जवाब मिलता है" not in text
+
+
+
+def test_social_teaser_refuses_unapproved_narration_track(teaser_db):
+    session, project_id, root = teaser_db
+    narration = root / "narration.m4a"
+    narration.write_bytes(b"narration")
+    session.add(AssetRecord(
+        project_id=project_id,
+        scene_id=None,
+        asset_type="narration_track",
+        relative_path="narration.m4a",
+        checksum="not-used-before-approval",
+        metadata_json={"review_status": "pending"},
+    ))
+    session.commit()
+    with pytest.raises(ValueError, match="none has been approved"):
+        render_social_teaser(
+            session,
+            project_id=project_id,
+            asset_root=root,
+            output_path=root / "teaser.mp4",
+            story=_story(),
+        )
