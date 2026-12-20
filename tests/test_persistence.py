@@ -134,6 +134,11 @@ def test_render_job_lifecycle_is_persistent_and_validated(client):
         json={"state": "running", "progress_percent": 70},
     )
     assert progress.json()["progress_percent"] == 70
+    stale_progress = client.patch(
+        f"/api/v1/projects/{project_id}/render-jobs/{job_id}",
+        json={"state": "running", "progress_percent": 30},
+    )
+    assert stale_progress.json()["progress_percent"] == 70
 
     completed = client.patch(
         f"/api/v1/projects/{project_id}/render-jobs/{job_id}",
