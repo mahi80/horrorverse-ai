@@ -61,14 +61,32 @@ def test_project_crud_and_nested_records(client):
         json={"name": "The Conductor", "description": "A silent figure in an old uniform."},
     )
     assert character.status_code == 201
+    character_id = character.json()["id"]
     assert client.get(f"/api/v1/projects/{project_id}/characters").json()[0]["name"] == "The Conductor"
+    renamed = client.patch(
+        f"/api/v1/projects/{project_id}/characters/{character_id}",
+        json={"name": "The Night Conductor"},
+    )
+    assert renamed.status_code == 200
+    assert renamed.json()["name"] == "The Night Conductor"
 
     scene = client.post(
         f"/api/v1/projects/{project_id}/scenes",
         json={"sequence_number": 1, "narration": "The station clock stops.", "duration_seconds": 8},
     )
     assert scene.status_code == 201
+    scene_id = scene.json()["id"]
     assert client.get(f"/api/v1/projects/{project_id}/scenes").json()[0]["sequence_number"] == 1
+    revised_scene = client.patch(
+        f"/api/v1/projects/{project_id}/scenes/{scene_id}",
+        json={"duration_seconds": 12},
+    )
+    assert revised_scene.status_code == 200
+    assert revised_scene.json()["duration_seconds"] == 12
+    assert client.delete(f"/api/v1/projects/{project_id}/scenes/{scene_id}").status_code == 204
+    assert client.delete(
+        f"/api/v1/projects/{project_id}/characters/{character_id}"
+    ).status_code == 204
 
     assert client.delete(f"/api/v1/projects/{project_id}").status_code == 204
     assert client.get(f"/api/v1/projects/{project_id}").status_code == 404
