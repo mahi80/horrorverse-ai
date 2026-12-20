@@ -1,4 +1,5 @@
 from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,6 +12,7 @@ class Settings(BaseSettings):
     port: int = 8000
     output_dir: Path = Path("outputs")
     max_upload_mb: int = 100
+    database_url: str = "postgresql+psycopg://localhost/horrorverse"
 
 
 settings = Settings()
