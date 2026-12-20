@@ -47,9 +47,9 @@ Content-Type: application/json
 }
 ```
 
-The renderer selects the newest approved image for each eligible scene, verifies its checksum, excludes suspense payoff scenes, and caps the timeline at 15–60 seconds (30 seconds by default). It fails closed if a required frame is unapproved, missing or modified. Output is written to `outputs/projects/{project_id}/exports/social-teaser.mp4`.
+The renderer selects the newest approved image for each eligible scene, verifies its checksum, excludes suspense payoff scenes, and caps the timeline at 15–60 seconds (30 seconds by default). It also writes UTF-8 Hindi SRT captions from the selected scenes' narration and burns them into the MP4 using FFmpeg's subtitles filter. It fails closed if a required frame is unapproved, missing or modified. Outputs are written to `outputs/projects/{project_id}/exports/social-teaser.mp4` and `social-teaser.hi.srt`.
 
-This first render is a visual assembly from approved still frames. It does not yet burn in the five-shot text/voiceover plan, generate narration or music, or create platform-specific variants. It uses the existing 1080×1920 FFmpeg renderer.
+This render is a visual assembly from approved still frames with timed Hindi story captions. It does not yet generate narration audio or music, render the five-shot campaign end card, or create platform-specific variants. It uses the existing 1080×1920 FFmpeg renderer.
 
 ## Official publishing integrations
 
