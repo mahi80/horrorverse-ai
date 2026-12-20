@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable
 from pathlib import Path
 
 from sqlalchemy import select
@@ -120,8 +121,9 @@ def write_social_teaser_captions(
     output_path: Path,
     story: StoryPackage,
     max_duration_seconds: int = 30,
+    caption_translator: Callable[[list[str]], list[str]] | None = None,
 ) -> Path:
-    """Write timed UTF-8 Hindi captions for the same approved, spoiler-safe timeline."""
+    """Write timed English captions for the approved, spoiler-safe Hindi narration."""
     from horrorverse.multilingual import SubtitleCue, write_srt
 
     # Reuse the timeline builder so captions cannot be produced for unapproved frames.
@@ -153,22 +155,35 @@ def write_social_teaser_captions(
         eligible = scene_rows[:-1]
 
     story_scenes = {scene.scene_number: scene for scene in story.scenes}
-    cues = []
+    source_cues: list[tuple[float, float, str]] = []
     elapsed = 0.0
     for scene, rendered in zip(eligible, timeline, strict=False):
         story_scene = story_scenes.get(scene.sequence_number)
         text = story_scene.narration.strip() if story_scene is not None else ""
         if text:
-            cues.append(
-                SubtitleCue(
-                    start_seconds=elapsed,
-                    end_seconds=elapsed + rendered.duration_seconds,
-                    text=text[:180].rstrip() + ("…" if len(text) > 180 else ""),
-                )
+            caption_text = text[:180].rstrip() + ("…" if len(text) > 180 else "")
+            source_cues.append(
+                (elapsed, elapsed + rendered.duration_seconds, caption_text)
             )
         elapsed += rendered.duration_seconds
-    if not cues:
+    if not source_cues:
         raise AssetPipelineError("No narration text is available for teaser captions")
+    if caption_translator is None:
+        raise AssetPipelineError("English caption translation is required for teaser rendering")
+    translations = caption_translator([item[2] for item in source_cues])
+    if len(translations) != len(source_cues):
+        raise AssetPipelineError("English caption translation count does not match narration")
+    if any(
+        not isinstance(item, str)
+        or not item.strip()
+        or any("\u0900" <= char <= "\u097f" for char in item)
+        for item in translations
+    ):
+        raise AssetPipelineError("Teaser captions must be non-empty English text without Devanagari")
+    cues = [
+        SubtitleCue(start_seconds=start, end_seconds=end, text=translated.strip())
+        for (start, end, _), translated in zip(source_cues, translations, strict=True)
+    ]
     teaser_end = elapsed
     final_card_seconds = min(3.0, teaser_end / 4)
     final_card_start = teaser_end - final_card_seconds
@@ -184,7 +199,7 @@ def write_social_teaser_captions(
         SubtitleCue(
             start_seconds=final_card_start,
             end_seconds=teaser_end,
-            text="पूरी कहानी YouTube पर देखें",
+            text="Watch the full story on YouTube",
         )
     )
     return write_srt(cues, output_path)
