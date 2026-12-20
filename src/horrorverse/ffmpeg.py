@@ -11,6 +11,8 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from horrorverse.fear_engine import FearBeat
+
 
 @dataclass(frozen=True)
 class RenderScene:
@@ -54,6 +56,7 @@ class FFmpegRenderer:
         crf: int = 20,
         fit_mode: str = "contain",
         transition_seconds: float = 0.0,
+        fear_beats: list[FearBeat] | None = None,
     ) -> RenderResult:
         if not scenes:
             raise ValueError("At least one scene is required")
@@ -128,11 +131,33 @@ class FFmpegRenderer:
             filters.append(f"{previous}null[vout]")
         else:
             filters.append("".join(labels) + f"concat=n={len(scenes)}:v=1:a=0[vout]")
+        audio_label = f"[{len(scenes)}:a]"
         if soundtrack is not None:
             command += ["-i", str(soundtrack.resolve())]
+            scene_offsets: dict[int, float] = {}
+            elapsed = 0.0
+            for scene_index, scene in enumerate(scenes, start=1):
+                scene_offsets[scene_index] = elapsed
+                elapsed += scene.duration_seconds
+            for beat_index, beat in enumerate(fear_beats or []):
+                if beat.scene_number not in scene_offsets:
+                    raise ValueError(f"Fear beat references unknown scene {beat.scene_number}")
+                if beat.offset_seconds + beat.duration_seconds > scenes[beat.scene_number - 1].duration_seconds:
+                    raise ValueError(f"Fear beat exceeds scene {beat.scene_number} duration")
+                start = scene_offsets[beat.scene_number] + beat.offset_seconds
+                duck_start = max(0.0, start - beat.silence_before_seconds)
+                duck_end = start + beat.duration_seconds + beat.aftermath_seconds
+                next_label = f"[fearaudio{beat_index}]"
+                filters.append(
+                    f"{audio_label}volume=0.08:enable='between(t,{duck_start:.3f},{duck_end:.3f})'{next_label}"
+                )
+                audio_label = next_label
+            if fear_beats:
+                filters.append(f"{audio_label}anull[aout]")
+                audio_label = "[aout]"
         command += ["-filter_complex", ";".join(filters), "-map", "[vout]"]
         if soundtrack is not None:
-            command += ["-map", f"{len(scenes)}:a:0",
+            command += ["-map", audio_label if fear_beats else f"{len(scenes)}:a:0",
                         "-c:a", "aac", "-b:a", "192k", "-shortest"]
         else:
             command += ["-an"]
