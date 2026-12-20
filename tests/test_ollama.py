@@ -45,6 +45,8 @@ def test_ollama_rejects_invalid_input():
 
 def test_ollama_reports_empty_response():
     provider = OllamaStoryProvider()
-    with patch("horrorverse.ollama.urlopen", return_value=FakeResponse({"response": ""})):
-        with pytest.raises(OllamaError, match="empty"):
-            provider.generate_script("A valid premise.", 5)
+    with (
+        patch("horrorverse.ollama.urlopen", return_value=FakeResponse({"response": ""})),
+        pytest.raises(OllamaError, match="empty"),
+    ):
+        provider.generate_script("A valid premise.", 5)

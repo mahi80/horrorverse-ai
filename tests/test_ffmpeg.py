@@ -1,4 +1,4 @@
-from pathlib import Path
+import subprocess
 from unittest.mock import patch
 
 import pytest
@@ -57,8 +57,11 @@ def test_renderer_wraps_ffmpeg_failure(tmp_path, monkeypatch):
     image.touch()
     renderer = FFmpegRenderer()
     monkeypatch.setattr(renderer, "available", lambda: True)
-    with patch("horrorverse.ffmpeg.subprocess.run", side_effect=__import__(
-        "subprocess"
-    ).CalledProcessError(1, ["ffmpeg"], stderr="bad media")):
-        with pytest.raises(RenderError, match="bad media"):
-            renderer.render([RenderScene(image, 2)], tmp_path / "out.mp4")
+    with (
+        patch(
+            "horrorverse.ffmpeg.subprocess.run",
+            side_effect=subprocess.CalledProcessError(1, ["ffmpeg"], stderr="bad media"),
+        ),
+        pytest.raises(RenderError, match="bad media"),
+    ):
+        renderer.render([RenderScene(image, 2)], tmp_path / "out.mp4")
