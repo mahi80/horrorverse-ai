@@ -474,3 +474,6 @@ For each phase:
 
 
 - 2026-12-20: Added project/story consistency checks before narration and teaser generation. The supplied structured script must match the project's saved scene sequence and exact scene durations; mismatched story packages are rejected rather than attaching narration/captions to unrelated project assets. Updated tests and workflow documentation. CI is running for this increment; WSL/Piper model acceptance remains pending.
+
+
+- 2026-12-20: Added a final three-second Hindi YouTube CTA caption to the vertical teaser and tests to ensure it does not overlap narration captions or reveal suspense payoffs. The same teaser master can be reused on Shorts, Facebook Reels and Instagram Reels; platform-specific post copy continues to direct Instagram viewers to the bio link and Facebook/Shorts viewers to the canonical YouTube episode.
