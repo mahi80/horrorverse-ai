@@ -187,6 +187,11 @@ def approved_scene_timeline(
             raise AssetPipelineError(
                 f"Approved asset file is missing for scene {scene.sequence_number}"
             )
+        actual_checksum = hashlib.sha256(media_path.read_bytes()).hexdigest()
+        if actual_checksum != approved.checksum:
+            raise AssetPipelineError(
+                f"Approved asset checksum mismatch for scene {scene.sequence_number}"
+            )
         result.append(RenderScene(media_path, scene.duration_seconds))
     if not result:
         raise AssetPipelineError("Project has no scenes to render")
