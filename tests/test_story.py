@@ -36,6 +36,41 @@ def _valid_package():
     }
 
 
+def _live_valid_package():
+    payload = _valid_package()
+    payload["scenes"][0]["duration_seconds"] = 60
+    payload["scenes"][0]["narration"] = " ".join(["रवि स्टेशन की हर आवाज़ ध्यान से सुनता है।"] * 24)
+    payload["scenes"].append({
+        "scene_number": 2,
+        "heading": "INT. SIGNAL ROOM - NIGHT",
+        "purpose": "The planted clue is explained.",
+        "narration": " ".join(["लॉगबुक में दर्ज निशान का अर्थ अब साफ़ होता है।"] * 24),
+        "dialogue": [],
+        "visual_prompt": "एक पुराना सिग्नल कमरा।",
+        "duration_seconds": 60,
+        "sound_notes": "दूर की घंटी",
+        "characters": ["Ravi"],
+    })
+    payload["fear_profile"]["beats"].append({
+        "scene_number": 2, "offset_seconds": 15, "fear_type": "psychological",
+        "intensity": 3, "setup": "कमरे में किसी के चलने की आवाज़ आती है।",
+        "visual_event": "धूल पर नए पैरों के निशान उभरते हैं।",
+        "visual_cue": "hold_on_empty_frame", "audio_cue": "low_room_tone",
+    })
+    payload["narrative_quality"] = {
+        "suspense_beats": [{
+            "scene_number": 1,
+            "viewer_question": "बंद स्टेशन पर ट्रेन की आवाज़ कौन कर रहा है?",
+            "planted_clue": "लॉगबुक में रवि के हस्ताक्षर पहले से मौजूद हैं।",
+            "escalation": "हर रात हस्ताक्षर का समय बदलता है।",
+            "payoff_scene": 2,
+            "payoff": "रवि समझता है कि हस्ताक्षर अगली रात से आए हैं।",
+            "reveal_strength": 3,
+        }]
+    }
+    return payload
+
+
 def test_story_package_validates_sequential_scenes_and_character_references():
     package = StoryPackage.model_validate(_valid_package())
     assert package.scenes[0].scene_number == 1
@@ -52,7 +87,7 @@ def test_story_package_rejects_unknown_character_reference():
 
 
 def test_ollama_generates_structured_hindi_story_package():
-    response = {"response": json.dumps(_valid_package(), ensure_ascii=False)}
+    response = {"response": json.dumps(_live_valid_package(), ensure_ascii=False)}
     provider = OllamaStoryProvider(model="test-model")
     with patch("horrorverse.ollama.urlopen", return_value=type(
         "Response", (), {
@@ -66,6 +101,21 @@ def test_ollama_generates_structured_hindi_story_package():
         )
     assert package.title == "The Last Train"
     assert package.scenes[0].characters == ["Ravi"]
+
+
+def test_ollama_retries_story_with_missing_beats_or_sparse_narration():
+    response = {"response": json.dumps(_valid_package(), ensure_ascii=False)}
+    provider = OllamaStoryProvider(model="test-model")
+    with patch("horrorverse.ollama.urlopen", return_value=type(
+        "Response", (), {
+            "__enter__": lambda self: self,
+            "__exit__": lambda self, *args: None,
+            "read": lambda self: json.dumps(response, ensure_ascii=False).encode("utf-8"),
+        }
+    )()), pytest.raises(OllamaError, match="missing scenes|Narration is too sparse"):
+        provider.generate_story_package(
+            "A guard hears a train at a closed station.", 5, language="hi"
+        )
 
 
 def test_ollama_rejects_invalid_structured_json():
