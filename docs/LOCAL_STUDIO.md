@@ -9,6 +9,12 @@ Run from the repository:
 
 Open http://127.0.0.1:8000/. The dashboard is served by FastAPI and uses the local API; it does not load third-party scripts or send project data to a hosted frontend.
 
+## Local runtime diagnostics
+
+Use `GET /api/v1/diagnostics/local-runtime` to inspect local provider readiness before production work. It reports whether Ollama is reachable and which model tags are cached, whether ComfyUI is reachable and its configured workflow file exists, whether Piper and its configured voice files are available, and whether FFmpeg/FFprobe are on PATH. It does not return local filesystem paths, download models, run inference, or write files.
+
+A `ready` result is only a dependency/readiness check. Prove actual Hindi generation and image/voice inference with the corresponding production workflow before treating a provider as accepted.
+
 ## First production workflow
 
 1. Create a project with a title and premise.
