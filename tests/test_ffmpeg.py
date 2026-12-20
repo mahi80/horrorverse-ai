@@ -102,3 +102,47 @@ def test_renderer_rejects_unknown_fit_mode(tmp_path):
         FFmpegRenderer().render(
             [RenderScene(image, 2)], tmp_path / "out.mp4", fit_mode="stretch"
         )
+
+def test_renderer_builds_crossfade_chain_with_timeline_offsets(tmp_path, monkeypatch):
+    first = tmp_path / "first.png"
+    second = tmp_path / "second.png"
+    first.touch()
+    second.touch()
+    output = tmp_path / "crossfade.mp4"
+    renderer = FFmpegRenderer()
+    monkeypatch.setattr(renderer, "available", lambda: True)
+
+    def fake_run(command, **kwargs):
+        if command[0] == "ffmpeg":
+            output.write_bytes(b"mp4")
+            return type("Result", (), {"stdout": "", "stderr": ""})()
+        return type(
+            "Result", (), {
+                "stdout": '{"format":{"duration":"3.5"},"streams":[{"width":1280,"height":720}]}',
+                "stderr": "",
+            }
+        )()
+
+    with patch("horrorverse.ffmpeg.subprocess.run", side_effect=fake_run) as run:
+        renderer.render(
+            [RenderScene(first, 2), RenderScene(second, 2)],
+            output,
+            width=1280,
+            height=720,
+            transition_seconds=0.5,
+        )
+    graph = run.call_args_list[0].args[0][run.call_args_list[0].args[0].index("-filter_complex") + 1]
+    assert "xfade=transition=fade:duration=0.5:offset=1.5" in graph
+
+
+def test_renderer_rejects_transition_longer_than_scene(tmp_path):
+    first = tmp_path / "first.png"
+    second = tmp_path / "second.png"
+    first.touch()
+    second.touch()
+    with pytest.raises(ValueError, match="shorter than every scene"):
+        FFmpegRenderer().render(
+            [RenderScene(first, 1), RenderScene(second, 2)],
+            tmp_path / "out.mp4",
+            transition_seconds=1,
+        )
