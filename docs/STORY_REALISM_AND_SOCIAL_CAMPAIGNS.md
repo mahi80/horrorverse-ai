@@ -53,7 +53,7 @@ This render is a visual assembly from approved still frames with timed Hindi sto
 
 ## Local narration provider
 
-The first local TTS adapter is Piper. Configure a local executable on PATH and a voice pair consisting of `.onnx` weights plus the matching `.onnx.json` config. The adapter writes WAV files and does not download voices. Voice models are not included in the repository or installer. Before production use, verify that the selected Hindi voice exists, its pronunciation is acceptable, its license permits the intended use, and its runtime works on the target machine. This adapter is a synthesis primitive; the studio does not yet automatically generate per-scene narration/dialogue or mix it into the teaser.
+The first local TTS adapter is Piper. Configure a local executable on PATH and a voice pair consisting of `.onnx` weights plus the matching `.onnx.json` config. The adapter writes WAV files and does not download voices. A local preview is exposed at `POST /api/v1/voice/preview`; configure `PIPER_MODEL_PATH` and optionally `PIPER_EXECUTABLE` in the ignored local `.env`. Voice models are not included in the repository or installer. Before production use, verify that the selected Hindi voice exists, its pronunciation is acceptable, its license permits the intended use, and its runtime works on the target machine. This adapter is a synthesis primitive; the studio does not yet automatically generate per-scene narration/dialogue or mix it into the teaser.
 
 ## Official publishing integrations
 
