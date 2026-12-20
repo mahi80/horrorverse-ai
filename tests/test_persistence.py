@@ -371,7 +371,7 @@ def test_local_story_generation_persists_story_characters_and_scenes(
     monkeypatch.setattr("horrorverse.api.settings.output_dir", output_root)
 
     class FakeOllama:
-        def __init__(self, *, model, base_url):
+        def __init__(self, *, model, base_url, timeout_seconds=None):
             assert model == "llama3.1:8b"
             assert base_url == "http://127.0.0.1:11434"
 
@@ -451,7 +451,7 @@ def test_comfyui_visual_generation_and_import_require_story_approval(
     monkeypatch.setattr("horrorverse.api.settings.comfyui_workflow_path", workflow)
 
     class FakeOllama:
-        def __init__(self, *, model, base_url):
+        def __init__(self, *, model, base_url, timeout_seconds=None):
             pass
 
         def generate_story_package(self, premise, target_minutes, *, language):
@@ -547,7 +547,7 @@ def test_story_generation_supports_relative_output_directory(client, tmp_path, m
     monkeypatch.setattr(settings, "output_dir", Path("relative-outputs"))
 
     class FakeStoryProvider:
-        def __init__(self, *, model, base_url):
+        def __init__(self, *, model, base_url, timeout_seconds=None):
             assert model == settings.ollama_model
             assert base_url == settings.ollama_base_url
 

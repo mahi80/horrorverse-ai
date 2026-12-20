@@ -709,6 +709,7 @@ def render_project_social_teaser(
         caption_provider = OllamaStoryProvider(
             model=settings.ollama_model,
             base_url=settings.ollama_base_url,
+            timeout_seconds=settings.ollama_timeout_seconds,
         )
         write_social_teaser_captions(
             db,
@@ -782,6 +783,7 @@ def generate_project_story(
         story = OllamaStoryProvider(
             model=settings.ollama_model,
             base_url=settings.ollama_base_url,
+            timeout_seconds=settings.ollama_timeout_seconds,
         ).generate_story_package(
             project.premise,
             payload.target_duration_minutes,

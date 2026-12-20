@@ -221,11 +221,12 @@ def test_teaser_captions_are_english_and_follow_approved_scene_timing(teaser_db)
         asset_root=root,
         output_path=root / "teaser-en.srt",
         story=_story(),
-        max_duration_seconds=15,
+        max_duration_seconds=30,
         caption_translator=lambda texts: translated,
     )
     text = captions.read_text(encoding="utf-8")
     assert "00:00:00,000 --> 00:00:12,000" in text
+    assert "00:00:12,000 --> 00:00:21,000" in text
     assert "The air suddenly falls still at the station." in text
     assert "The clue appears in the old logbook." in text
     assert "Watch the full story on YouTube" in text

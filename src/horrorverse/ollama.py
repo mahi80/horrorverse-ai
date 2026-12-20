@@ -260,7 +260,7 @@ class OllamaStoryProvider:
                     result = json.loads(response.read().decode("utf-8"))
                 content = result.get("response")
                 if not isinstance(content, str):
-                    raise ValueError("Ollama translation response is missing")
+                    raise OllamaError("Ollama translation response is missing")
                 decoded = json.loads(content)
                 captions = decoded.get("captions") if isinstance(decoded, dict) else None
                 if (
