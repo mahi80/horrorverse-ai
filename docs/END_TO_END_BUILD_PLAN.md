@@ -419,7 +419,7 @@ For each phase:
 
 **Action requested from the WSL/parallel coding agent:** Pull and validate the latest `main` before further feature work. This handoff covers immutable story-revision and approval-gate hardening.
 
-Code commit to validate: `d7accca81a9c4c05d5c2736a562d0ef7bdd25297`. Pull the latest `main` (which also contains this handoff update) and confirm the code commit is an ancestor of `HEAD` before testing.
+Code commits to validate: `11e1a00d5851fc0d52ff01b13ca5311d3e59b6c3` and `c40d9f1f64862ed47f54d8dda53e499b273d2acf`. Pull the latest `main` and confirm the latter commit is an ancestor of `HEAD` before testing. This includes the relative-output-directory persistence fix and its API regression test.
 
 Run on the target Ubuntu 24.04 WSL machine:
 
@@ -448,6 +448,8 @@ Report the exact checked-out SHA, Ruff result, full pytest count, targeted test 
 
 
 **CI feedback before WSL handoff:** GitHub Actions run #324 on `ab8f81c` passed Ruff but found one regression-test assertion mismatch (116 passed, 1 failed). The production gate behaved as intended; its error message was clarified to preserve the existing public error phrase while also identifying the latest revision. The WSL agent must validate the updated SHA above, not the earlier commit.
+
+**Follow-up fix:** Story package generation now resolves `settings.output_dir` to an absolute root before composing the project path and deriving the managed relative path. This avoids `Path.relative_to()` failure when the configured output directory is the default relative value (`outputs`). Added an API regression test that generates and reloads a story using a relative output directory.
 ## 15. Changelog
 
 - 2026-12-20: Initial end-to-end delivery plan created from the current repository and Ubuntu diagnostic baseline.
