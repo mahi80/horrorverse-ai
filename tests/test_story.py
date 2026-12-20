@@ -118,6 +118,38 @@ def test_ollama_retries_story_with_missing_beats_or_sparse_narration():
         )
 
 
+def test_ollama_translates_hindi_captions_to_english():
+    translated = ["The station suddenly falls silent.", "A shadow moves behind the door."]
+    response = {"response": json.dumps({"captions": translated}, ensure_ascii=False)}
+    provider = OllamaStoryProvider(model="test-model")
+    with patch("horrorverse.ollama.urlopen", return_value=type(
+        "Response", (), {
+            "__enter__": lambda self: self,
+            "__exit__": lambda self, *args: None,
+            "read": lambda self: json.dumps(response, ensure_ascii=False).encode("utf-8"),
+        }
+    )()):
+        result = provider.translate_captions_to_english([
+            "स्टेशन पर हवा अचानक थम जाती है।",
+            "दरवाज़े के पीछे एक परछाईं हिलती है।",
+        ])
+    assert result == translated
+    assert all(not any("\u0900" <= char <= "\u097f" for char in line) for line in result)
+
+
+def test_ollama_rejects_devanagari_caption_translation():
+    response = {"response": json.dumps({"captions": ["दरवाज़ा खुला।"]}, ensure_ascii=False)}
+    provider = OllamaStoryProvider(model="test-model")
+    with patch("horrorverse.ollama.urlopen", return_value=type(
+        "Response", (), {
+            "__enter__": lambda self: self,
+            "__exit__": lambda self, *args: None,
+            "read": lambda self: json.dumps(response, ensure_ascii=False).encode("utf-8"),
+        }
+    )()), pytest.raises(OllamaError, match="English captions"):
+        provider.translate_captions_to_english(["The door opened."])
+
+
 def test_ollama_rejects_invalid_structured_json():
     provider = OllamaStoryProvider(model="test-model")
     with patch("horrorverse.ollama.urlopen", return_value=type(
