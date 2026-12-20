@@ -504,6 +504,12 @@ def test_comfyui_visual_generation_and_import_require_story_approval(
         )
     assert imported.status_code == 201, imported.text
     assert imported.json()["metadata_json"]["review_status"] == "pending"
+    preview = client.get(
+        f"/api/v1/projects/{project['id']}/assets/{imported.json()['id']}/media"
+    )
+    assert preview.status_code == 200
+    assert preview.headers["content-type"] == "image/png"
+    assert preview.content == b"fake-image"
 
 
 def test_project_export_route_serves_only_known_local_files(client, tmp_path, monkeypatch):
