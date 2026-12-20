@@ -35,7 +35,7 @@ class StoryPackage(BaseModel):
     scenes: list[StoryScene] = Field(min_length=1, max_length=120)
 
     @model_validator(mode="after")
-    def validate_continuity_references(self) -> "StoryPackage":
+    def validate_continuity_references(self) -> StoryPackage:
         numbers = [scene.scene_number for scene in self.scenes]
         if numbers != list(range(1, len(self.scenes) + 1)):
             raise ValueError("Scene numbers must be unique and sequential from 1")
