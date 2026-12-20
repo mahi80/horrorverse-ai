@@ -403,7 +403,7 @@ For each phase:
 | Phase | Scope | Initial status |
 |---|---|---|
 | 0 | Ubuntu workstation verification | IMPLEMENTED — initial installer and diagnostics exist; re-verify after latest changes |
-| 1 | PostgreSQL schema, migrations, persistent CRUD | NOT STARTED |
+| 1 | PostgreSQL schema, migrations, persistent CRUD | IN PROGRESS — initial schema, migration and CRUD committed; Ubuntu verification and backup/service-layer work remain |
 | 2 | Local AI runtime and model validation | NOT STARTED |
 | 3 | Story and screenplay engine | NOT STARTED |
 | 4 | Storyboard and image generation | NOT STARTED |
@@ -417,4 +417,4 @@ For each phase:
 
 ## 15. Changelog
 
-- 2026-12-20: Initial end-to-end delivery plan created from the current repository and Ubuntu diagnostic baseline.
+- 2026-12-20: Initial end-to-end delivery plan created from the current repository and Ubuntu diagnostic baseline.\n- 2026-12-20: Phase 1 foundation added: SQLAlchemy records for projects, characters, scenes, assets and jobs; Alembic initial migration; request-scoped sessions; persistent project/character/scene CRUD APIs; isolated SQLite persistence tests. Target Ubuntu migration and test run still pending.
