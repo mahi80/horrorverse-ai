@@ -20,6 +20,12 @@ def _valid_package():
             "name": "Ravi", "role": "guard", "description": "एक सतर्क रात का पहरेदार।",
             "visual_traits": ["नीली वर्दी", "थकी आंखें"],
         }],
+        "fear_profile": {"preset": 5, "name": "extreme_cinematic", "beats": [{
+            "scene_number": 1, "offset_seconds": 15, "fear_type": "sudden_reveal",
+            "intensity": 5, "setup": "रवि को दरवाज़े के पीछे से सांस सुनाई देती है।",
+            "visual_event": "दरवाज़े के पीछे एक परछाईं दिखाई देती है।",
+            "visual_cue": "shadow_reveal", "audio_cue": "cinematic_low_impact",
+        }]},
         "scenes": [{
             "scene_number": 1, "heading": "EXT. STATION - NIGHT",
             "purpose": "रहस्य का परिचय", "narration": "स्टेशन पर हवा अचानक थम जाती है।",
@@ -34,6 +40,8 @@ def test_story_package_validates_sequential_scenes_and_character_references():
     package = StoryPackage.model_validate(_valid_package())
     assert package.scenes[0].scene_number == 1
     assert package.language == "hi"
+    assert package.fear_profile.preset == 5
+    assert package.fear_profile.beats[0].intensity == 5
 
 
 def test_story_package_rejects_unknown_character_reference():
