@@ -411,3 +411,87 @@ def test_local_story_generation_does_not_overwrite_existing_scenes(client):
         json={"target_duration_minutes": 5, "language": "hi"},
     )
     assert response.status_code == 409
+
+
+
+def test_comfyui_visual_generation_and_import_require_story_approval(
+    client, tmp_path, monkeypatch
+):
+    from unittest.mock import patch
+
+    from test_story import _valid_package
+
+    from horrorverse.story import StoryPackage
+
+    project = client.post(
+        "/api/v1/projects",
+        json={
+            "title": "Visual test",
+            "premise": "A guard hears a train at a closed station.",
+            "language": "hi",
+        },
+    ).json()
+    output_root = tmp_path / "outputs"
+    workflow = tmp_path / "workflow.json"
+    workflow.write_text("{}", encoding="utf-8")
+    comfy_output = tmp_path / "comfy-output"
+    (comfy_output / "horrorverse").mkdir(parents=True)
+    (comfy_output / "horrorverse" / "frame.png").write_bytes(b"fake-image")
+    monkeypatch.setattr("horrorverse.api.settings.output_dir", output_root)
+    monkeypatch.setattr("horrorverse.api.settings.comfyui_output_dir", comfy_output)
+    monkeypatch.setattr("horrorverse.api.settings.comfyui_workflow_path", workflow)
+
+    class FakeOllama:
+        def __init__(self, *, model, base_url):
+            pass
+
+        def generate_story_package(self, premise, target_minutes, *, language):
+            return StoryPackage.model_validate(_valid_package())
+
+    with patch("horrorverse.api.OllamaStoryProvider", FakeOllama):
+        generated = client.post(
+            f"/api/v1/projects/{project['id']}/generate-story",
+            json={"target_duration_minutes": 10, "language": "hi"},
+        )
+    assert generated.status_code == 200
+    scene = client.get(f"/api/v1/projects/{project['id']}/scenes").json()[0]
+    queued = client.post(
+        f"/api/v1/projects/{project['id']}/scenes/{scene['id']}/generate-visual"
+    )
+    assert queued.status_code == 409
+    story_asset = next(
+        asset for asset in client.get(f"/api/v1/projects/{project['id']}/assets").json()
+        if asset["asset_type"] == "story_package"
+    )
+    approved = client.patch(
+        f"/api/v1/projects/{project['id']}/assets/{story_asset['id']}/review",
+        json={"approved": True, "reviewer": "Director"},
+    )
+    assert approved.status_code == 200
+
+    class FakeGenerator:
+        def __init__(self, client):
+            pass
+
+        def submit(self, *args, **kwargs):
+            return "prompt-visual-123"
+
+        def result(self, prompt_id):
+            assert prompt_id == "prompt-visual-123"
+            return {"images": [{
+                "filename": "frame.png",
+                "subfolder": "horrorverse",
+                "type": "output",
+            }]}
+
+    with patch("horrorverse.api.FearVisualGenerator", FakeGenerator):
+        queued = client.post(
+            f"/api/v1/projects/{project['id']}/scenes/{scene['id']}/generate-visual"
+        )
+        assert queued.status_code == 200
+        assert queued.json()["prompt_id"] == "prompt-visual-123"
+        imported = client.post(
+            f"/api/v1/projects/{project['id']}/scenes/{scene['id']}/import-fear-visual/prompt-visual-123"
+        )
+    assert imported.status_code == 201, imported.text
+    assert imported.json()["metadata_json"]["review_status"] == "pending"
