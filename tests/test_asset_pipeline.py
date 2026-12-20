@@ -1,0 +1,145 @@
+from pathlib import Path
+
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from horrorverse.asset_pipeline import (
+    AssetPipelineError,
+    approved_scene_timeline,
+    import_comfyui_image,
+    review_asset,
+)
+from horrorverse.models import AssetRecord, Base, ProjectRecord, SceneRecord
+
+
+@pytest.fixture()
+def asset_db(tmp_path):
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    with factory() as session:
+        project = ProjectRecord(title="Fear Test", premise="A station is haunted at night.")
+        session.add(project)
+        session.commit()
+        scene = SceneRecord(
+            project_id=project.id,
+            sequence_number=1,
+            duration_seconds=12,
+            visual_prompt="An empty station platform.",
+        )
+        session.add(scene)
+        session.commit()
+        yield session, project.id, scene.id, tmp_path
+    engine.dispose()
+
+
+def _import(session, project_id, scene_id, root, output, filename="fear.png"):
+    return import_comfyui_image(
+        session,
+        project_id=project_id,
+        scene_id=scene_id,
+        filename=filename,
+        subfolder="horrorverse",
+        source_type="output",
+        prompt_id="prompt-123",
+        comfyui_output_dir=output,
+        asset_root=root,
+        generation_metadata={"seed": 123},
+    )
+
+
+def test_import_creates_managed_immutable_version_pending_review(asset_db):
+    session, project_id, scene_id, root = asset_db
+    output = root / "comfy-output"
+    (output / "horrorverse").mkdir(parents=True)
+    (output / "horrorverse" / "fear.png").write_bytes(b"fake-png-bytes")
+    first = _import(session, project_id, scene_id, root / "managed", output)
+    second = _import(session, project_id, scene_id, root / "managed", output)
+    assert first.metadata_json["review_status"] == "pending"
+    assert first.metadata_json["version"] == 1
+    assert second.metadata_json["version"] == 2
+    assert first.relative_path != second.relative_path
+    assert (root / "managed" / first.relative_path).read_bytes() == b"fake-png-bytes"
+    assert first.checksum == second.checksum
+
+
+def test_import_rejects_traversal_wrong_type_and_unknown_scene(asset_db):
+    session, project_id, scene_id, root = asset_db
+    output = root / "comfy-output"
+    output.mkdir()
+    with pytest.raises(AssetPipelineError, match="escapes"):
+        import_comfyui_image(
+            session,
+            project_id=project_id,
+            scene_id=scene_id,
+            filename="outside.png",
+            subfolder="../",
+            source_type="output",
+            prompt_id="prompt-123",
+            comfyui_output_dir=output,
+            asset_root=root / "managed",
+        )
+    with pytest.raises(AssetPipelineError, match="Only ComfyUI output"):
+        import_comfyui_image(
+            session,
+            project_id=project_id,
+            scene_id=scene_id,
+            filename="fear.png",
+            subfolder="",
+            source_type="temp",
+            prompt_id="prompt-123",
+            comfyui_output_dir=output,
+            asset_root=root / "managed",
+        )
+    with pytest.raises(AssetPipelineError, match="Scene not found"):
+        import_comfyui_image(
+            session,
+            project_id=project_id,
+            scene_id=999,
+            filename="fear.png",
+            subfolder="",
+            source_type="output",
+            prompt_id="prompt-123",
+            comfyui_output_dir=output,
+            asset_root=root / "managed",
+        )
+
+
+def test_review_gate_and_approved_timeline(asset_db):
+    session, project_id, scene_id, root = asset_db
+    output = root / "comfy-output"
+    (output / "horrorverse").mkdir(parents=True)
+    (output / "horrorverse" / "fear.png").write_bytes(b"image-data")
+    asset = _import(session, project_id, scene_id, root / "managed", output)
+    with pytest.raises(AssetPipelineError, match="no approved"):
+        approved_scene_timeline(session, project_id=project_id, asset_root=root / "managed")
+    approved = review_asset(
+        session, asset, approved=True, reviewer="Director", notes="Continuity approved"
+    )
+    assert approved.metadata_json["review_status"] == "approved"
+    timeline = approved_scene_timeline(
+        session, project_id=project_id, asset_root=root / "managed"
+    )
+    assert len(timeline) == 1
+    assert timeline[0].duration_seconds == 12
+    assert timeline[0].media_path.is_file()
+    with pytest.raises(AssetPipelineError, match="Only pending or rejected"):
+        review_asset(session, approved, approved=False, reviewer="Director")
+
+
+def test_rejected_frame_can_be_replaced_and_reapproved(asset_db):
+    session, project_id, scene_id, root = asset_db
+    output = root / "comfy-output"
+    (output / "horrorverse").mkdir(parents=True)
+    (output / "horrorverse" / "fear.png").write_bytes(b"first")
+    first = _import(session, project_id, scene_id, root / "managed", output)
+    review_asset(session, first, approved=False, reviewer="Director", notes="Wrong face")
+    (output / "horrorverse" / "fear.png").write_bytes(b"second")
+    second = _import(session, project_id, scene_id, root / "managed", output)
+    assert second.metadata_json["version"] == 2
+    review_asset(session, second, approved=True, reviewer="Director")
+    timeline = approved_scene_timeline(
+        session, project_id=project_id, asset_root=root / "managed"
+    )
+    assert timeline[0].media_path.read_bytes() == b"second"
