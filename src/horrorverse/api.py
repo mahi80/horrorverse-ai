@@ -16,8 +16,6 @@ from horrorverse.database import check_database_connection, get_db
 from horrorverse.fear_engine import MobilePlaybackControls, mobile_playback_config
 from horrorverse.ffmpeg import FFmpegRenderer, RenderError
 from horrorverse.models import ProjectRecord
-from horrorverse.social_campaign import build_social_campaign
-from horrorverse.story import StoryPackage
 from horrorverse.schemas import (
     ApprovedRenderRequest,
     AssetRead,
@@ -37,6 +35,8 @@ from horrorverse.schemas import (
     SceneUpdate,
     SocialCampaignPreviewRequest,
 )
+from horrorverse.social_campaign import build_social_campaign
+from horrorverse.story import StoryPackage
 
 app = FastAPI(title=settings.app_name, version="0.2.0")
 
@@ -375,4 +375,3 @@ def preview_social_campaign(payload: SocialCampaignPreviewRequest):
     except (ValidationError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return campaign.model_dump(mode="json")
-\n

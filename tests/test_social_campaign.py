@@ -1,10 +1,9 @@
-from copy import deepcopy
 
 import pytest
-
-from horrorverse.story import StoryPackage
-from horrorverse.social_campaign import SocialCampaign, SocialPlatform, build_social_campaign
 from test_story import _valid_package
+
+from horrorverse.social_campaign import SocialPlatform, build_social_campaign
+from horrorverse.story import StoryPackage
 
 
 def _suspense_story():
@@ -98,7 +97,7 @@ def test_publishing_requires_explicit_approval_and_connected_adapter():
 
 
 def test_publishing_dispatches_only_after_approval():
-    from horrorverse.social_publishing import PublishState, PublishingCoordinator
+    from horrorverse.social_publishing import PublishingCoordinator, PublishState
 
     class FakePublisher:
         def publish(self, promotion, media_path):
