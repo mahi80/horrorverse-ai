@@ -94,3 +94,36 @@ This produces a continuity-aware still frame, not a completed animated scare.
 Managed-asset ingestion, approval persistence, motion/video generation and
 automatic timeline attachment remain future work. A human must review each
 generated frame before it is used in an export.
+
+
+## Managed assets, review and episode assembly
+
+ComfyUI image references can be imported through
+`POST /api/v1/projects/{project_id}/assets/import-comfyui`. The server reads
+only files under `COMFYUI_OUTPUT_DIR` (default `~/ComfyUI/output`), accepts
+raster image extensions, enforces a 50 MB limit, protects against path
+traversal, and copies each frame into
+`OUTPUT_DIR/projects/{project_id}/assets`. Each import creates a new immutable
+per-scene version with a SHA-256 checksum and `review_status=pending`.
+
+Use `GET /api/v1/projects/{project_id}/assets` to list versions and
+`PATCH /api/v1/projects/{project_id}/assets/{asset_id}/review` to record a
+reviewer decision. Approval is stored in the existing asset metadata JSON;
+no database migration is required.
+
+`GET /api/v1/projects/{project_id}/render-timeline` returns the ordered
+scene timeline using the newest approved frame for each scene. It fails closed
+when a scene lacks approval, the file is missing, or its checksum has changed.
+Render the approved frames synchronously for local development:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/projects/1/render-approved \
+  -H 'Content-Type: application/json' \
+  -d '{"width":1920,"height":1080,"fps":24,"fit_mode":"cover"}'
+```
+
+The master is written to
+`OUTPUT_DIR/projects/{project_id}/exports/episode-master.mp4`. The endpoint
+runs FFmpeg in the API request; long production renders should use the
+persistent render worker instead. The gallery UI, full approval audit trail,
+and end-to-end ComfyUI/FFmpeg workstation acceptance remain outstanding.
