@@ -1,5 +1,4 @@
 import hashlib
-import json
 from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
@@ -537,9 +536,7 @@ def generate_project_story(
         project_id=project_id,
         scene_id=None,
         asset_type="story_package",
-        relative_path=story_path.relative_to(settings.output_dir.resolve()).as_posix()
-        if story_path.resolve().is_relative_to(settings.output_dir.resolve())
-        else story_path.resolve().as_posix(),
+        relative_path=Path("projects", str(project_id), "story", "story-package.json").as_posix(),
         checksum=hashlib.sha256(serialized.encode("utf-8")).hexdigest(),
         metadata_json={
             "review_status": "pending",
