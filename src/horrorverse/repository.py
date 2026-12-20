@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horrorverse.models import CharacterRecord, JobRecord, ProjectRecord, SceneRecord
+from horrorverse.models import AssetRecord, CharacterRecord, JobRecord, ProjectRecord, SceneRecord
 from horrorverse.schemas import (
     CharacterCreate,
     CharacterUpdate,
@@ -184,3 +184,25 @@ def update_render_job(db: Session, job: JobRecord, payload: RenderJobUpdate) -> 
     db.commit()
     db.refresh(job)
     return job
+
+
+
+def list_project_assets(db: Session, project_id: int) -> list[AssetRecord]:
+    return list(
+        db.scalars(
+            select(AssetRecord)
+            .where(AssetRecord.project_id == project_id)
+            .order_by(AssetRecord.scene_id, AssetRecord.id.desc())
+        ).all()
+    )
+
+
+def get_project_asset(
+    db: Session, project_id: int, asset_id: int
+) -> AssetRecord | None:
+    return db.scalar(
+        select(AssetRecord).where(
+            AssetRecord.id == asset_id,
+            AssetRecord.project_id == project_id,
+        )
+    )
