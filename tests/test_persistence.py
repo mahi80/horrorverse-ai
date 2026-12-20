@@ -10,7 +10,6 @@ from horrorverse.api import app
 from horrorverse.database import get_db
 from horrorverse.models import Base
 from horrorverse.story import StoryPackage
-from horrorverse.story import StoryPackage
 
 
 @pytest.fixture()
