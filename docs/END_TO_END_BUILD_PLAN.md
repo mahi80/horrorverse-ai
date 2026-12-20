@@ -410,7 +410,7 @@ For each phase:
 | 5 | Voice and sound | NOT STARTED |
 | 6 | FFmpeg video assembly | IN PROGRESS — approved scene frames now feed a project render endpoint; target-machine playback checks, worker-backed long renders and end-to-end acceptance remain |
 | 7 | Studio UI | NOT STARTED |
-| 8 | Platform exports and optional publishing | IN PROGRESS — same-episode YouTube Shorts/Facebook/Instagram teaser campaign generator and explicit publish-approval adapter contract implemented; OAuth account connection and live upload adapters remain |
+| 8 | Platform exports and optional publishing | IN PROGRESS — teaser planning/rendering foundations exist; publishing integrations are explicitly DEFERRED until Phases 2–7 produce and verify a complete episode and vertical teaser |
 | 9 | Security and release readiness | NOT STARTED |
 
 ---
@@ -444,6 +444,25 @@ For each phase:
 6. Only after the core production pipeline is proven, implement publishing integrations.
 
 Do not spend time on YouTube/Meta publishing or OAuth while the core episode workflow remains unverified.
+
+### Immediate Ollama recovery — execute before ComfyUI/Piper work
+
+The environment audit already established that the Ollama binary and model cache exist; only the service/runtime is unavailable. On kavyansh, run these checks in order and record sanitized output:
+
+```bash
+cd ~/horrorverse-ai
+command -v ollama
+ollama --version
+ollama list
+systemctl is-active ollama || true
+sudo systemctl start ollama
+systemctl is-active ollama
+curl --fail --silent --show-error http://127.0.0.1:11434/api/tags
+```
+
+If the systemd service is not installed or cannot be started, do not install or pull anything automatically. Check `ollama serve --help`; run `ollama serve` in a dedicated terminal as the local user and repeat the API check. Do not launch duplicate background daemons. Use only a model name returned by `ollama list`; set local `OLLAMA_BASE_URL=http://127.0.0.1:11434` and `OLLAMA_MODEL=<existing-cached-model>` in the ignored `.env` (never commit or print the file). Verify the configured model with a small direct generation request, then run the application's actual Hindi story-generation endpoint and verify the persisted story-package can be reloaded. A successful `/api/tags` response alone is runtime connectivity, not proof of story generation.
+
+If cached models are absent or unsuitable, stop before pulling a replacement and report the exact model capability/size requirement for owner approval.
 
 ### Required execution for this handoff
 
@@ -504,6 +523,7 @@ Report the exact checked-out SHA, Ruff result, full pytest count, targeted test 
 
 **Follow-up fix:** Story package generation now resolves `settings.output_dir` to an absolute root before composing the project path and deriving the managed relative path. This avoids `Path.relative_to()` failure when the configured output directory is the default relative value (`outputs`). Added an API regression test that generates and reloads a story using a relative output directory.
 ## 15. Changelog
+- 2026-12-20: Added the verification bot's read-only kavyansh environment baseline and strict owner-priority sequence. Clarified that Phase 8 publishing work is deferred until the core episode/teaser pipeline is verified. Added a no-download Ollama recovery runbook: inspect cached models, start the existing service, verify the local API, then prove actual Hindi story generation and persistence.
 
 - 2026-12-20: Initial end-to-end delivery plan created from the current repository and Ubuntu diagnostic baseline.
 - 2026-12-20: Phase 1 foundation added: SQLAlchemy records for projects, characters, scenes, assets and jobs; Alembic initial migration; request-scoped sessions; persistent project/character/scene CRUD APIs; isolated SQLite persistence tests.
