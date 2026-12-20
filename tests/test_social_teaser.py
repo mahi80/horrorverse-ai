@@ -1,0 +1,126 @@
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from horrorverse.asset_pipeline import review_asset
+from horrorverse.models import AssetRecord, Base, ProjectRecord, SceneRecord
+from horrorverse.social_teaser import build_social_teaser_timeline
+from test_story import _valid_package
+from horrorverse.story import StoryPackage
+
+
+@pytest.fixture()
+def teaser_db(tmp_path):
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    with factory() as session:
+        project = ProjectRecord(title="Teaser", premise="A late-night railway mystery.")
+        session.add(project)
+        session.commit()
+        scenes = []
+        for number in range(1, 4):
+            scene = SceneRecord(
+                project_id=project.id,
+                sequence_number=number,
+                duration_seconds=12,
+                visual_prompt=f"Scene {number}",
+            )
+            session.add(scene)
+            session.flush()
+            media = tmp_path / f"scene-{number}.png"
+            media.write_bytes(f"frame-{number}".encode())
+            import hashlib
+            asset = AssetRecord(
+                project_id=project.id,
+                scene_id=scene.id,
+                asset_type="fear_frame",
+                relative_path=f"projects/{project.id}/assets/{media.name}",
+                checksum=hashlib.sha256(media.read_bytes()).hexdigest(),
+                metadata_json={"review_status": "pending"},
+            )
+            session.add(asset)
+            scenes.append((scene, asset, media))
+        session.commit()
+        for scene, asset, media in scenes:
+            destination = tmp_path / asset.relative_path
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(media.read_bytes())
+            review_asset(session, asset, approved=True, reviewer="Director")
+        yield session, project.id, tmp_path
+    engine.dispose()
+
+
+def _story():
+    payload = _valid_package()
+    payload["scenes"].append({
+        "scene_number": 2,
+        "heading": "INT. SIGNAL ROOM - NIGHT",
+        "purpose": "A clue appears in the records.",
+        "narration": "लॉगबुक में रवि की लिखावट आज की तारीख से पहले मिलती है।",
+        "dialogue": [],
+        "visual_prompt": "धूल भरा रेलवे सिग्नल रूम।",
+        "duration_seconds": 12,
+        "sound_notes": "",
+        "characters": ["Ravi"],
+    })
+    payload["scenes"].append({
+        "scene_number": 3,
+        "heading": "INT. PLATFORM - NIGHT",
+        "purpose": "The mystery is resolved.",
+        "narration": "रवि को जवाब मिल जाता है।",
+        "dialogue": [],
+        "visual_prompt": "खाली प्लेटफॉर्म।",
+        "duration_seconds": 12,
+        "sound_notes": "",
+        "characters": ["Ravi"],
+    })
+    payload["narrative_quality"] = {
+        "suspense_beats": [{
+            "scene_number": 1,
+            "viewer_question": "बंद स्टेशन पर ट्रेन की आवाज़ कौन कर रहा है?",
+            "planted_clue": "लॉगबुक में हस्ताक्षर पहले से मौजूद हैं।",
+            "escalation": "सिग्नल अपने आप हरा हो जाता है।",
+            "payoff_scene": 3,
+            "payoff": "रवि को अपनी ही लिखावट में जवाब मिलता है।",
+            "reveal_strength": 3,
+        }]
+    }
+    return StoryPackage.model_validate(payload)
+
+
+def test_teaser_timeline_excludes_payoff_and_caps_duration(teaser_db):
+    session, project_id, root = teaser_db
+    timeline = build_social_teaser_timeline(
+        session,
+        project_id=project_id,
+        asset_root=root,
+        story=_story(),
+        max_duration_seconds=15,
+    )
+    assert len(timeline) == 2
+    assert [item.duration_seconds for item in timeline] == [12, 3]
+    assert all("scene-3" not in item.media_path.name for item in timeline)
+
+
+def test_teaser_requires_approved_pre_payoff_frames(teaser_db):
+    session, project_id, root = teaser_db
+    scene = session.query(SceneRecord).filter_by(project_id=project_id, sequence_number=2).one()
+    asset = session.query(AssetRecord).filter_by(scene_id=scene.id).one()
+    asset.metadata_json = {"review_status": "rejected"}
+    session.commit()
+    with pytest.raises(ValueError, match="no approved fear frame"):
+        build_social_teaser_timeline(
+            session, project_id=project_id, asset_root=root, story=_story()
+        )
+
+
+def test_teaser_rejects_modified_approved_frame(teaser_db):
+    session, project_id, root = teaser_db
+    scene = session.query(SceneRecord).filter_by(project_id=project_id, sequence_number=1).one()
+    asset = session.query(AssetRecord).filter_by(scene_id=scene.id).one()
+    (root / asset.relative_path).write_bytes(b"tampered")
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        build_social_teaser_timeline(
+            session, project_id=project_id, asset_root=root, story=_story()
+        )
