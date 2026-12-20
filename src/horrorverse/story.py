@@ -4,6 +4,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field, model_validator
 
 from horrorverse.fear_engine import FearProfile
+from horrorverse.narrative_quality import NarrativeQuality
 
 
 class StoryCharacter(BaseModel):
@@ -36,6 +37,7 @@ class StoryPackage(BaseModel):
     characters: list[StoryCharacter] = Field(min_length=1, max_length=20)
     scenes: list[StoryScene] = Field(min_length=1, max_length=120)
     fear_profile: FearProfile = Field(default_factory=FearProfile)
+    narrative_quality: NarrativeQuality = Field(default_factory=NarrativeQuality)
 
     @model_validator(mode="after")
     def validate_continuity_references(self) -> StoryPackage:
@@ -50,4 +52,9 @@ class StoryPackage(BaseModel):
                 raise ValueError(f"Scene {scene.scene_number} references unknown characters: {unknown}")
         from horrorverse.fear_engine import validate_fear_profile
         validate_fear_profile(self.fear_profile, scene_durations)
+        for beat in self.narrative_quality.suspense_beats:
+            if beat.scene_number not in scene_durations:
+                raise ValueError(f"Suspense setup references unknown scene {beat.scene_number}")
+            if beat.payoff_scene not in scene_durations:
+                raise ValueError(f"Suspense payoff references unknown scene {beat.payoff_scene}")
         return self
