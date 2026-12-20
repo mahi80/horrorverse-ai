@@ -14,12 +14,12 @@ from horrorverse.schemas import (
     CreateProjectRequest,
     ProjectRead,
     ProjectUpdate,
-    SceneCreate,
-    SceneRead,
-    SceneUpdate,
     RenderJobCreate,
     RenderJobRead,
     RenderJobUpdate,
+    SceneCreate,
+    SceneRead,
+    SceneUpdate,
 )
 
 app = FastAPI(title=settings.app_name, version="0.2.0")

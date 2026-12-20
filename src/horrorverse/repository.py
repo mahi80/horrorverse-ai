@@ -12,10 +12,10 @@ from horrorverse.schemas import (
     CharacterUpdate,
     CreateProjectRequest,
     ProjectUpdate,
-    SceneCreate,
-    SceneUpdate,
     RenderJobCreate,
     RenderJobUpdate,
+    SceneCreate,
+    SceneUpdate,
 )
 
 RecordT = TypeVar("RecordT", ProjectRecord, CharacterRecord, SceneRecord)
