@@ -60,3 +60,15 @@ source .venv/bin/activate
 pytest
 ruff check .
 ```
+
+
+## Realistic horror and social campaign planning
+
+Structured story packages now support a realism bible and suspense map: grounded settings, believable routines and motives, supernatural rules, planted clues, unanswered viewer questions and later payoffs. The Ollama prompt is tuned for natural dialogue, slow-burn psychological suspense and earned reveals. Generated stories are fiction and must not be falsely presented as verified real events.
+
+After the full episode has a canonical YouTube URL, preview platform-specific teaser scripts and captions:
+
+- `POST /api/v1/social-campaign/preview`
+- See `docs/STORY_REALISM_AND_SOCIAL_CAMPAIGNS.md`
+
+The campaign prepares one vertical teaser concept for YouTube Shorts, Facebook Reels and Instagram Reels. Facebook and Shorts carry the direct full-episode URL; Instagram points viewers to the profile bio link. Publishing still requires official OAuth setup, platform adapters and explicit approval for each post. No social account is connected or content uploaded by this preview feature.
