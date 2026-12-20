@@ -28,6 +28,7 @@ source .venv/bin/activate
 uvicorn horrorverse.api:app --reload
 ```
 
+- Studio dashboard: http://127.0.0.1:8000/
 - API docs: http://127.0.0.1:8000/docs
 - API health: http://127.0.0.1:8000/health
 - PostgreSQL connection health: http://127.0.0.1:8000/health/database
@@ -48,6 +49,8 @@ Open `/docs` to try the endpoints:
 - `/api/v1/projects/{id}/scenes` — create, list, update and delete scenes.
 
 Run the automated tests with `pytest`. Persistence tests use an isolated in-memory SQLite database and do not modify the local PostgreSQL database.
+
+See `docs/LOCAL_STUDIO.md` for the project-to-story-to-visual-review-to-narration-to-render workflow. Local Ollama, ComfyUI and Piper model/workflow assets must be installed/configured separately; the installer does not download them.
 
 ## GPU models
 
