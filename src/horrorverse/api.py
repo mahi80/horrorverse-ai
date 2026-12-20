@@ -17,6 +17,7 @@ from horrorverse.database import check_database_connection, get_db
 from horrorverse.fear_engine import MobilePlaybackControls, mobile_playback_config
 from horrorverse.ffmpeg import FFmpegRenderer, RenderError
 from horrorverse.models import ProjectRecord
+from horrorverse.narration import NarrationError, render_story_narration
 from horrorverse.schemas import (
     ApprovedRenderRequest,
     AssetRead,
@@ -37,6 +38,7 @@ from horrorverse.schemas import (
     SocialCampaignPreviewRequest,
     SocialTeaserRenderRequest,
     SpeechPreviewRequest,
+    StoryNarrationRequest,
 )
 from horrorverse.social_campaign import build_social_campaign
 from horrorverse.social_teaser import render_social_teaser, write_social_teaser_captions
@@ -454,4 +456,38 @@ def preview_local_voice(payload: SpeechPreviewRequest):
         "status": "generated",
         "output_path": result.output_path.as_posix(),
         "character_count": result.character_count,
+    }
+
+
+@app.post("/api/v1/voice/render-story")
+def render_local_story_narration(payload: StoryNarrationRequest):
+    """Synthesize each scene's narration and assemble a timed episode audio track."""
+    if settings.piper_model_path is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Configure PIPER_MODEL_PATH and install Piper with a local voice model",
+        )
+    try:
+        story = StoryPackage.model_validate(payload.story_package)
+        render_id = uuid4().hex
+        render_dir = settings.output_dir / "previews" / "narration" / render_id
+        output_path = settings.output_dir / "previews" / f"story-narration-{render_id}.m4a"
+        result = render_story_narration(
+            story,
+            PiperTTSProvider(
+                settings.piper_model_path,
+                executable=settings.piper_executable,
+            ),
+            render_dir,
+            output_path,
+        )
+    except (ValidationError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except (NarrationError, TTSError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {
+        "status": "generated",
+        "output_path": result.output_path.as_posix(),
+        "scene_audio_paths": [path.as_posix() for path in result.scene_audio_paths],
+        "duration_seconds": result.total_duration_seconds,
     }
