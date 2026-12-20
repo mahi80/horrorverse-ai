@@ -8,7 +8,7 @@ from horrorverse.asset_pipeline import (
     import_comfyui_image,
     review_asset,
 )
-from horrorverse.models import Base, ProjectRecord, SceneRecord
+from horrorverse.models import AssetRecord, Base, ProjectRecord, SceneRecord
 
 
 @pytest.fixture()
@@ -157,3 +157,26 @@ def test_timeline_rejects_modified_approved_asset(asset_db):
         approved_scene_timeline(
             session, project_id=project_id, asset_root=root / "managed"
         )
+
+
+
+def test_story_package_approval_gates_visual_asset_import(asset_db):
+    session, project_id, scene_id, root = asset_db
+    output = root / "comfy-output"
+    (output / "horrorverse").mkdir(parents=True)
+    (output / "horrorverse" / "fear.png").write_bytes(b"fake-image")
+    story_asset = AssetRecord(
+        project_id=project_id,
+        scene_id=None,
+        asset_type="story_package",
+        relative_path="story/story-package.json",
+        checksum="story-checksum",
+        metadata_json={"review_status": "pending"},
+    )
+    session.add(story_asset)
+    session.commit()
+    with pytest.raises(AssetPipelineError, match="Story package must be approved"):
+        _import(session, project_id, scene_id, root / "managed", output)
+    review_asset(session, story_asset, approved=True, reviewer="Director")
+    imported = _import(session, project_id, scene_id, root / "managed", output)
+    assert imported.metadata_json["review_status"] == "pending"
