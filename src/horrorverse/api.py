@@ -530,6 +530,23 @@ def render_approved_project(
         "height": result.height,
     }
 
+@app.get("/api/v1/projects/{project_id}/exports/{filename}")
+def get_project_export(project_id: int, filename: str, db: DbSession):
+    """Serve only known project export filenames from the local export directory."""
+    _require_project(db, project_id)
+    allowed = {"episode-master.mp4", "social-teaser.mp4", "social-teaser.hi.srt"}
+    if filename not in allowed or Path(filename).name != filename:
+        raise HTTPException(status_code=404, detail="Export not found")
+    export_root = (
+        settings.output_dir / "projects" / str(project_id) / "exports"
+    ).resolve()
+    export_path = (export_root / filename).resolve()
+    if export_root not in export_path.parents or not export_path.is_file():
+        raise HTTPException(status_code=404, detail="Export not found")
+    media_type = "text/plain" if filename.endswith(".srt") else "video/mp4"
+    return FileResponse(export_path, media_type=media_type, filename=filename)
+
+
 @app.post("/api/v1/social-campaign/preview")
 def preview_social_campaign(payload: SocialCampaignPreviewRequest):
     """Build platform-specific teaser scripts from an approved story package."""
