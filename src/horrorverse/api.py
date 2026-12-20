@@ -58,6 +58,19 @@ def _require_project(db: Session, project_id: int) -> ProjectRecord:
     return project
 
 
+def _validate_story_matches_project(db: Session, project_id: int, story: StoryPackage) -> None:
+    stored_scenes = repository.list_scenes(db, project_id)
+    story_order = [scene.scene_number for scene in story.scenes]
+    stored_order = [scene.sequence_number for scene in stored_scenes]
+    if story_order != stored_order:
+        raise ValueError("Story package scenes must match the project's saved scene sequence")
+    if any(
+        story_scene.duration_seconds != stored_scene.duration_seconds
+        for story_scene, stored_scene in zip(story.scenes, stored_scenes, strict=True)
+    ):
+        raise ValueError("Story package scene durations must match the project's saved timeline")
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "horrorverse-ai"}
@@ -412,6 +425,7 @@ def render_project_social_teaser(
     _require_project(db, project_id)
     try:
         story = StoryPackage.model_validate(payload.story_package)
+        _validate_story_matches_project(db, project_id, story)
         output_path = (
             settings.output_dir
             / "projects"
