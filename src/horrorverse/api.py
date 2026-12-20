@@ -222,4 +222,10 @@ def update_render_job(
 def playback_safety_defaults() -> dict:
     """Expose conservative mobile playback defaults; viewer preferences override."""
     return mobile_playback_config(MobilePlaybackControls())
+
+
+@app.post("/api/v1/playback/preferences")
+def playback_preferences(payload: MobilePlaybackControls) -> dict:
+    """Validate and return viewer-selected mobile playback preferences."""
+    return mobile_playback_config(payload)
 \n
