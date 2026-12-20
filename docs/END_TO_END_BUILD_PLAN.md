@@ -404,9 +404,9 @@ For each phase:
 |---|---|---|
 | 0 | Ubuntu workstation verification | VERIFIED — checks re-run on kavyansh Ubuntu WSL 2026-12-20; see changelog |
 | 1 | PostgreSQL schema, migrations, persistent CRUD | VERIFIED — repository layer, migration test and live PostgreSQL CRUD/restart checks passed on kavyansh 2026-12-20; see changelog |
-| 2 | Local AI runtime and model validation | IN PROGRESS — Ollama live Hindi story generation and byte-for-byte persisted reload verified on kavyansh with cached `qwen2.5:14b`; ComfyUI, Piper and reboot-persistent Ollama service setup remain blocked |
+| 2 | Local AI runtime and model validation | IN PROGRESS — Ollama live Hindi story generation/persisted reload and ComfyUI live Hindi-story scene image generation/import verified on kavyansh; Piper/Hindi voice and Ollama reboot persistence remain |
 | 3 | Story and screenplay engine | IN PROGRESS — structured stories now include realism bibles and validated suspense questions/clue/payoff maps; editorial UI, persisted story versions and local-model quality evaluation remain |
-| 4 | Storyboard and image generation | IN PROGRESS — ComfyUI import, immutable asset versions, reviewer approval and approved scene timeline implemented; gallery UI and end-to-end GPU validation remain |
+| 4 | Storyboard and image generation | IN PROGRESS — live ComfyUI GPU still generation and asset import verified on kavyansh (768×512 PNG, checksum recorded, pending human review); reboot autostart, broader continuity/gallery and episode-level storyboard acceptance remain |
 | 5 | Voice and sound | NOT STARTED |
 | 6 | FFmpeg video assembly | IN PROGRESS — approved scene frames now feed a project render endpoint; target-machine playback checks, worker-backed long renders and end-to-end acceptance remain |
 | 7 | Studio UI | NOT STARTED |
@@ -523,6 +523,21 @@ Report the exact checked-out SHA, Ruff result, full pytest count, targeted test 
 
 **Follow-up fix:** Story package generation now resolves `settings.output_dir` to an absolute root before composing the project path and deriving the managed relative path. This avoids `Path.relative_to()` failure when the configured output directory is the default relative value (`outputs`). Added an API regression test that generates and reloads a story using a relative output directory.
 ## 15. Changelog
+## Kavyansh live ComfyUI image-generation verification — 2026-12-20
+
+**Verified on kavyansh at repository HEAD `90a430e`:**
+
+- ComfyUI v0.49.0 installed at `/home/mahi/ComfyUI`; user unit `comfyui.service` is enabled and active, bound to `127.0.0.1:8188`. `/system_stats` returned HTTP 200.
+- PyTorch `2.16.0+cu132` reported CUDA enabled on the NVIDIA RTX 4080 Laptop GPU.
+- Checkpoint: `models/checkpoints/v1-5-pruned-emaonly-fp16.safetensors` (2.0 GB), downloaded from Comfy-Org's stable-diffusion-v1-5-archive.
+- Workflow: `/home/mahi/horror/horrorverse-workflows/fear_still_api.json`, configured through `COMFYUI_WORKFLOW_PATH` in `horrorverse-api.service`. Workflow uses 768×512 output, 25 steps, DPM++ 2M Karras and HORRORVERSE placeholders.
+- Local runtime diagnostics reported Ollama ready; ComfyUI ready with workflow configured and file present; Piper not configured; FFmpeg/FFprobe available; API bound to `127.0.0.1`.
+- Live project 9 proof for approved story `छिद्र`: `POST /api/v1/projects/9/scenes/2/generate-visual` returned prompt ID `5844d4ec-8eeb-437c-898a-b67caa4c0f01`; ComfyUI execution completed in 7.27 seconds. Import returned asset ID 2 at `projects/9/assets/scene-001-fear-v001-b7a0f207.png`.
+- Imported image is a 768×512 RGB PNG (656 KB), SHA-256 `6049c70c5dfb3a487699c737cab80741c7b1c4cba85671c3e31bd70f8298f159`, with `review_status=pending`. The media endpoint returned HTTP 200 and the image was visually inspected as a coherent monochrome horror still, not a blank output.
+- This is live local GPU inference and import evidence, not a mocked test. It proves one scene image only; it does not prove reboot autostart or full-episode storyboard continuity.
+
+**Remaining blockers:** Piper executable and Hindi-capable voice model are not installed/configured, so Hindi narration inference is still unverified. ComfyUI reboot autostart has not yet been tested. Phase 2 and Phase 4 therefore remain **IN PROGRESS**, not VERIFIED. No Piper/voice generation is claimed.
+
 ## Kavyansh live Ollama verification — 2026-12-20 21:19
 
 **Verified on kavyansh at commit `95c0ab7` (`95c0ab7c9cc7865699342a1860186e28e6ae91b8`):**
