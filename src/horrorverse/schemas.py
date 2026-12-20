@@ -186,6 +186,10 @@ class SocialTeaserRenderRequest(BaseModel):
     fps: int = Field(default=30, ge=1, le=60)
 
 
+class StoryNarrationRequest(BaseModel):
+    story_package: dict[str, Any]
+
+
 class SpeechPreviewRequest(BaseModel):
     text: str = Field(min_length=1, max_length=5000)
 
