@@ -11,11 +11,11 @@ from sqlalchemy.orm import Session
 from horrorverse import repository
 from horrorverse.asset_pipeline import (
     AssetPipelineError,
+    _safe_child,
     approved_scene_timeline,
     ensure_story_approved,
     import_comfyui_image,
     review_asset,
-    _safe_child,
 )
 from horrorverse.comfyui import ComfyUIClient, ComfyUIError
 from horrorverse.config import settings
