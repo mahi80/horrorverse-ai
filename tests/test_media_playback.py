@@ -85,3 +85,16 @@ def test_bilingual_mp4_contains_two_audio_and_two_subtitle_tracks(tmp_path):
     assert [s.get("tags", {}).get("language") for s in audio] == ["hin", "eng"]
     assert [s.get("tags", {}).get("language") for s in subtitles] == ["hin", "eng"]
     assert audio[0].get("disposition", {}).get("default", 0) == 1
+
+
+def test_vertical_teaser_renders_portrait_video(tmp_path):
+    image, _, _ = _make_fixture_media(tmp_path)
+    output = tmp_path / "teaser-vertical.mp4"
+    result = FFmpegRenderer().render_vertical_teaser(
+        [RenderScene(image, 1.0)], output, fps=12, crf=30
+    )
+    streams = _probe(output)["streams"]
+    video = next(stream for stream in streams if stream["codec_type"] == "video")
+    assert (result.width, result.height) == (1080, 1920)
+    assert (video["width"], video["height"]) == (1080, 1920)
+    assert 0.8 <= result.duration_seconds <= 1.3
