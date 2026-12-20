@@ -146,3 +146,11 @@ def test_story_voice_render_returns_scene_audio_paths(tmp_path, monkeypatch):
     assert response.json()["status"] == "generated"
     assert response.json()["duration_seconds"] == 60.0
     assert response.json()["scene_audio_paths"] == [scene_audio.as_posix()]
+
+
+
+def test_local_studio_home_serves_dashboard():
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "HORRORVERSE AI" in response.text
+    assert "Create project" in response.text
