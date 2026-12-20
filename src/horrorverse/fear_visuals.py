@@ -10,7 +10,6 @@ from horrorverse.comfyui import ComfyUIClient
 from horrorverse.fear_engine import FearBeat, VisualCue
 from horrorverse.story import StoryCharacter, StoryScene
 
-
 VISUAL_CUE_DIRECTION = {
     VisualCue.HARD_CUT: "single cinematic composition designed for a hard-cut reveal",
     VisualCue.MICRO_PUSH_IN: "subtle cinematic push-in composition, no motion blur",
