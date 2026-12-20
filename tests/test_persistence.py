@@ -517,6 +517,7 @@ def test_project_export_route_serves_only_known_local_files(client, tmp_path, mo
     )
     assert response.status_code == 200
     assert response.content == b"fake-mp4"
+    assert response.headers["content-disposition"].startswith("inline;")
     assert client.get(
         f"/api/v1/projects/{project['id']}/exports/..%2F..%2F.env"
     ).status_code == 404
