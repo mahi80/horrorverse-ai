@@ -108,7 +108,10 @@ def capabilities() -> dict:
             "local_ollama_generation": "available_when_configured",
             "story_package_review": "approval_gated",
         },
-        "image_generation": "adapter-ready",
+        "image_generation": {
+            "local_comfyui_queue": "available_when_configured",
+            "visual_asset_review": "approval_gated",
+        },
         "image_to_video": "adapter-ready",
         "voice_and_sound": {
             "local_piper_preview": "available_when_configured",
