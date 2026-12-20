@@ -122,3 +122,21 @@ class OllamaStoryProvider:
                 f"Ollama could not produce a valid structured story package: {exc}"
             ) from exc
 
+    def list_models(self) -> list[str]:
+        """Return locally installed Ollama model tags."""
+        request = Request(f"{self.base_url}/api/tags", method="GET")
+        try:
+            with urlopen(request, timeout=min(self.timeout_seconds, 15)) as response:
+                result = json.loads(response.read().decode("utf-8"))
+        except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+            raise OllamaError(f"Could not query local Ollama models: {exc}") from exc
+        models = result.get("models")
+        if not isinstance(models, list):
+            raise OllamaError("Ollama returned an invalid model list")
+        names = [item.get("name") for item in models if isinstance(item, dict)]
+        return [name for name in names if isinstance(name, str)]
+
+    def model_available(self) -> bool:
+        """Check whether the configured model tag is installed locally."""
+        return self.model in self.list_models()
+
