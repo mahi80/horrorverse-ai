@@ -154,6 +154,22 @@ def write_social_teaser_captions(
         elapsed += rendered.duration_seconds
     if not cues:
         raise AssetPipelineError("No narration text is available for teaser captions")
+    teaser_end = elapsed
+    final_card_seconds = min(3.0, teaser_end / 4)
+    last_cue = cues[-1]
+    if last_cue.end_seconds - last_cue.start_seconds > final_card_seconds + 0.5:
+        cues[-1] = SubtitleCue(
+            start_seconds=last_cue.start_seconds,
+            end_seconds=teaser_end - final_card_seconds,
+            text=last_cue.text,
+        )
+    cues.append(
+        SubtitleCue(
+            start_seconds=teaser_end - final_card_seconds,
+            end_seconds=teaser_end,
+            text="पूरी कहानी YouTube पर देखें",
+        )
+    )
     return write_srt(cues, output_path)
 
 
