@@ -96,7 +96,10 @@ def database_health() -> dict[str, str]:
 @app.get("/api/v1/capabilities")
 def capabilities() -> dict:
     return {
-        "story_pipeline": "adapter-ready",
+        "story_pipeline": {
+            "local_ollama_generation": "available_when_configured",
+            "story_package_review": "approval_gated",
+        },
         "image_generation": "adapter-ready",
         "image_to_video": "adapter-ready",
         "voice_and_sound": {
