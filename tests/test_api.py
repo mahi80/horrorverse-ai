@@ -29,3 +29,10 @@ def test_invalid_premise_is_rejected():
         json={"title": "Short", "premise": "tiny"},
     )
     assert response.status_code == 422
+
+
+def test_database_health(monkeypatch):
+    monkeypatch.setattr("horrorverse.api.check_database_connection", lambda: True)
+    response = client.get("/health/database")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "database": "postgresql"}
