@@ -9,4 +9,5 @@ __pycache__/
 outputs/
 models/
 .cache/
+logs/system-checks/
 .DS_Store
