@@ -17,6 +17,7 @@ from horrorverse.database import check_database_connection, get_db
 from horrorverse.fear_engine import MobilePlaybackControls, mobile_playback_config
 from horrorverse.ffmpeg import FFmpegRenderer, RenderError
 from horrorverse.models import ProjectRecord
+from horrorverse.narration_assets import approved_narration_path, import_narration_track
 from horrorverse.narration import NarrationError, render_story_narration
 from horrorverse.schemas import (
     ApprovedRenderRequest,
@@ -347,6 +348,9 @@ def render_approved_project(
             / "exports"
             / "episode-master.mp4"
         )
+        narration_path = approved_narration_path(
+            db, project_id=project_id, asset_root=settings.output_dir
+        )
         result = FFmpegRenderer().render(
             scenes,
             output_path,
@@ -355,6 +359,7 @@ def render_approved_project(
             fps=payload.fps,
             fit_mode=payload.fit_mode,
             transition_seconds=payload.transition_seconds,
+            narration_track=narration_path,
         )
     except AssetPipelineError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
