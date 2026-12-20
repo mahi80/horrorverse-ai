@@ -419,7 +419,7 @@ For each phase:
 
 **Action requested from the WSL/parallel coding agent:** Pull and validate the latest `main` before further feature work. This handoff covers immutable story-revision and approval-gate hardening.
 
-Expected current `main` commit: `d7accca81a9c4c05d5c2736a562d0ef7bdd25297`.
+Code commit to validate: `d7accca81a9c4c05d5c2736a562d0ef7bdd25297`. Pull the latest `main` (which also contains this handoff update) and confirm the code commit is an ancestor of `HEAD` before testing.
 
 Run on the target Ubuntu 24.04 WSL machine:
 
