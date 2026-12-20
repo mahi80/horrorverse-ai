@@ -3,7 +3,7 @@
 **Date:** 2026-12-20
 **Target host:** kavyansh WSL (Ubuntu 24.04 on WSL 2, NVIDIA GeForce RTX 4080 Laptop GPU, 12 GB VRAM class)
 **Repository:** <https://github.com/mahi80/horrorverse-ai>
-**Status:** decision report for owner approval. **No video model weights were downloaded, no custom nodes were installed, no animation code was implemented, and the Hindi narration pipeline and Piper default were not changed.** This report does not claim any local video generation result.
+**Status:** decision report for owner approval, updated with the post-approval smoke-test addendum in section 12. **The approved three-file model download and verification completed; the approved 704×480, 49-frame native smoke test failed with CUDA OOM before any frame was generated.** No custom nodes were installed, no animation code was implemented, and the Hindi narration pipeline and Piper default were not changed. Production animation remains unverified.
 
 ## 1. Decision requested
 
@@ -450,3 +450,61 @@ All sources below are official model author, Comfy-Org, ComfyUI documentation, o
 **Approval line:** `Approved model: ____________________  Date: ____________  Approved by: ____________________`
 
 Until that line is completed with an explicitly named model, no video model weight download, custom-node installation, or animation implementation may begin.
+
+## 12. Post-approval Wan2.2-TI2V-5B smoke-test addendum — 2026-12-20
+
+**Outcome:** after explicit owner approval of the Wan2.2-TI2V-5B feasibility smoke test, the approved **704×480, 49-frame** native-workflow test **FAILED with CUDA OOM during the first sampling step; no video was generated.** Production animation remains **NOT VERIFIED**. Recommendation for a subsequent 720p/121-frame test: **NO-GO**.
+
+- Only the three approved ComfyUI-native files were downloaded, and they were stored outside Git.
+- `ollama.service` was stopped during inference; `comfyui.service` remained running.
+- No custom nodes were installed, no application code/configuration or Piper/Maya/narration defaults were changed, no 720p/121 run was attempted, and no weights, media, credentials, or logs were committed.
+
+### Downloaded and verified weights (outside Git)
+
+All three files were downloaded to `.part`, passed exact byte-size and `sha256sum` checks, then moved atomically to their final paths. Total: **18,144,966,705 bytes = 18.14 GB (16.90 GiB)**.
+
+| File | Final ComfyUI path | Size (bytes) | SHA-256 | License metadata |
+|---|---|---:|---|---|
+| `wan2.2_ti2v_5B_fp16.safetensors` | `/home/mahi/ComfyUI/models/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors` | 9,999,658,848 | `456f901338bd9eadbded3828b819109a9b68e8a525ca5cf8d0049a69fcfeca1e` | Apache-2.0 |
+| `wan2.2_vae.safetensors` | `/home/mahi/ComfyUI/models/vae/wan2.2_vae.safetensors` | 1,409,400,960 | `e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156` | Apache-2.0 |
+| `umt5_xxl_fp8_e4m3fn_scaled.safetensors` | `/home/mahi/ComfyUI/models/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors` | 6,735,906,897 | `c3355d30191f1f066b26d93fba017ae9809dce6c627dda5f6a66eaa651204f68` | Apache-2.0 |
+
+Official pinned sources:
+
+- `Comfy-Org/Wan-2.2` commit `5df3a4a3ed0628002308022198249dbbbd045d09`: <https://huggingface.co/Comfy-Org/Wan-2.2/resolve/5df3a4a3ed0628002308022198249dbbbd045d09/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors> and <https://huggingface.co/Comfy-Org/Wan-2.2/resolve/5df3a4a3ed0628002308022198249dbbbd045d09/split_files/vae/wan2.2_vae.safetensors>.
+- `Comfy-Org/Wan-2.1` commit `d6258323e18f14c60d37899da97ca555f3118259`: <https://huggingface.co/Comfy-Org/Wan-2.1/resolve/d6258323e18f14c60d37899da97ca555f3118259/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors>.
+- Upstream reference `Wan-AI/Wan2.2-TI2V-5B` at repo SHA `921dbaf3f1674a56f47e83fb80a34bac8a8f203e` has model-card license metadata `apache-2.0`; no separate root `LICENSE` file was found in the upstream tree. Download metadata and license notices were recorded outside Git at `/home/mahi/horror/smoke-tests/wan22_ti2v_5b_480p49_20261220/logs/download_manifest.json` and `LICENSE_NOTICES.md`.
+
+### Smoke-test setup and failure
+
+- Native ComfyUI template `video_wan2_2_5B_ti2v.json`, exported to API format with only built-in nodes; input still `/home/mahi/ComfyUI/input/wan_smoke_input.png` (768×512 RGB, 660,665 bytes, SHA-256 `1a869305e8db127d2d83e11cccc8643978a415807f0d93076a3ea9fe2b7dfcef`).
+- Parameters: 704×480, 49 frames, batch 1, 20 steps, CFG 5.0, `uni_pc`/`simple`, shift 8.0, FPS 24, seed `898471028164125`. Prompt ID `0ce15beb-9e10-4e8d-82e2-24afcc0e5b10` was accepted at `2026-12-20T17:59:09.476291Z` (HTTP 200, `node_errors: {}`).
+- ComfyUI logged `Model storage policy: fast_disk=False` for all three files and DynamicVRAM staging of 1344 MB (VAE), 6419 MB (text encoder), and 9535 MB (diffusion model). Startup pinned memory was 23971 MB.
+- At `17:59:26` UTC (approx. 17 s after prompt acceptance), during the first KSampler/UNet forward sampling step, ComfyUI raised `RuntimeError: HostBuffer.read_file_slice failed` (`comfy_aimdo/host_buffer.py:128`) followed by `torch.AcceleratorError: CUDA error: out of memory`, `Sticky error detected`, and `CUDA_ERROR_OUT_OF_MEMORY` from `cuStreamSynchronize`. ComfyUI logged `[ERROR] Got an OOM, unloading all loaded models.` and hit another sticky OOM during cleanup. PyTorch's memory summary reported 0 allocator OOMs and 864 MiB reserved, so the exact underlying cause (device allocation vs pinned host staging) was not conclusively isolated.
+- The prompt worker thread crashed; the queue entry stayed stuck and `/history/<prompt_id>` remained empty until ComfyUI was restarted. Full journal: `/home/mahi/horror/smoke-tests/wan22_ti2v_5b_480p49_20261220/logs/comfyui_journal_run.log`.
+
+### Measured resource use
+
+Monitor sampled approx. every 1.2 s from `2026-12-20T17:58:59.968640Z` to `2026-12-20T18:09:52.004407Z` (671.26 s, 572 samples). No safety abort triggered (`aborted=false`; thresholds were available RAM below 4.0 GiB, swap growth of 256 MiB over 5 s, or 512 MiB over 10 s).
+
+| Metric | Peak / minimum |
+|---|---:|
+| Available WSL RAM (minimum) | 9.235 GiB (9,915,744,256 bytes) |
+| WSL memory used (peak) | 18.175 GiB (19,515,314,176 bytes) |
+| ComfyUI `MemoryCurrent` (peak) | 17.735 GiB (19,042,639,872 bytes) |
+| Swap used (maximum) | 3.4 MiB (3,530,752 bytes) |
+| Swap delta, 5 s / 10 s (maximum) | 2.9 MiB / 3.1 MiB |
+| GPU VRAM used (peak, `nvidia-smi`) | 10,647 MiB of 12,282 MiB |
+| GPU utilization (peak) | 60% |
+| GPU temperature (peak) | 66 °C |
+| GPU power (peak) | 95.08 W |
+
+### Output validation and recovery
+
+- **No output video was generated.** No `wan_smoke*` file existed in `/home/mahi/ComfyUI/output`; therefore FFprobe, full-decode, frame-count, FPS/codec validation, and visual-quality review were **not performed and cannot be reported**.
+- ComfyUI was restarted to clear the deadlocked prompt worker and sticky CUDA state: restart began 18:10:19 UTC, API ready 18:10:33 UTC, PID `265248`, active/running, queue and history empty, GPU usage returned to 194 MiB, WSL available RAM 26,323 MiB. `ollama.service` was restored at 18:10:42 UTC with no model loaded.
+- Evidence remains outside Git under `/home/mahi/horror/smoke-tests/wan22_ti2v_5b_480p49_20261220/logs/`, including `download_manifest.json`, `LICENSE_NOTICES.md`, `download.log`, `monitor.jsonl`, `monitor_summary.json`, `comfyui_journal_run.log`, `post_restart_check.txt`, `final_state_after_test.txt`, and `failure_summary.md`.
+
+### Recommendation after test
+
+**NO-GO for a 720p (1280×704, 121-frame) test.** The lower-cost 704×480/49 smoke test failed with OOM during the first sampling step, and 720p/121 was not attempted. Production animation remains unverified; any retry, lower-memory configuration, or alternative model requires explicit owner approval.
