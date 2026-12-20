@@ -17,6 +17,9 @@ from horrorverse.schemas import (
     SceneCreate,
     SceneRead,
     SceneUpdate,
+    RenderJobCreate,
+    RenderJobRead,
+    RenderJobUpdate,
 )
 
 app = FastAPI(title=settings.app_name, version="0.2.0")
@@ -166,3 +169,50 @@ def delete_scene(project_id: int, scene_id: int, db: DbSession):
         raise HTTPException(status_code=404, detail="Scene not found")
     repository.delete_scene(db, scene)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+
+@app.post(
+    "/api/v1/projects/{project_id}/render-jobs",
+    response_model=RenderJobRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_render_job(project_id: int, payload: RenderJobCreate, db: DbSession):
+    _require_project(db, project_id)
+    return repository.create_render_job(db, project_id, payload)
+
+
+@app.get(
+    "/api/v1/projects/{project_id}/render-jobs",
+    response_model=list[RenderJobRead],
+)
+def list_render_jobs(project_id: int, db: DbSession):
+    _require_project(db, project_id)
+    return repository.list_render_jobs(db, project_id)
+
+
+@app.get(
+    "/api/v1/projects/{project_id}/render-jobs/{job_id}",
+    response_model=RenderJobRead,
+)
+def get_render_job(project_id: int, job_id: int, db: DbSession):
+    job = repository.get_render_job(db, project_id, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Render job not found")
+    return job
+
+
+@app.patch(
+    "/api/v1/projects/{project_id}/render-jobs/{job_id}",
+    response_model=RenderJobRead,
+)
+def update_render_job(
+    project_id: int, job_id: int, payload: RenderJobUpdate, db: DbSession
+):
+    job = repository.get_render_job(db, project_id, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Render job not found")
+    try:
+        return repository.update_render_job(db, job, payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
