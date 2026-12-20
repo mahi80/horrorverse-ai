@@ -16,8 +16,8 @@ Open http://127.0.0.1:8000/. The dashboard is served by FastAPI and uses the loc
 3. Review the generated story_package asset in **Assets & review** and approve it. Story approval is required before importing generated visuals.
 4. Add/generate scene images through the local ComfyUI workflow. Import them through POST /api/v1/projects/{project_id}/assets/import-comfyui; new image assets remain pending until reviewed.
 5. Configure Piper using PIPER_MODEL_PATH and PIPER_EXECUTABLE. The ONNX voice and matching .onnx.json config must exist locally. Click **Generate & save narration**; the track is stored as a pending-review project asset.
-6. Approve the narration asset. Click **Render YouTube master**. The final master includes the approved narration track when present.
-7. Click **Render vertical teaser**. The renderer uses approved pre-payoff images, burns Hindi captions and a final YouTube CTA, and includes approved narration audio when present.
+6. Approve the narration asset. Click **Render YouTube master**. The final master includes the approved narration track when present and can be played directly in the dashboard.
+7. Click **Render vertical teaser**. The renderer uses approved pre-payoff images, burns Hindi captions and a final YouTube CTA, includes approved narration audio when present, and can be played in the dashboard.
 8. Once the episode has a YouTube URL, generate platform-specific captions and CTAs in **Social campaign**.
 
 ## Important boundaries
