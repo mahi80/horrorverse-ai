@@ -86,8 +86,6 @@ def validate_fear_profile(
     preset = FEAR_PRESETS[profile.preset]
     total_minutes = max(sum(scene_durations.values()) / 60, 1 / 60)
     beat_rate = len(profile.beats) / total_minutes
-    if beat_rate > float(preset["max_beats_per_minute"]):
-        raise ValueError("Fear beat density exceeds the selected preset limit")
     for beat in profile.beats:
         if beat.intensity > int(preset["max_beat_intensity"]):
             raise ValueError("Fear beat intensity exceeds the selected preset limit")
@@ -96,12 +94,15 @@ def validate_fear_profile(
         duration = scene_durations.get(beat.scene_number)
         if duration is None:
             raise ValueError(f"Fear beat references unknown scene {beat.scene_number}")
-        if beat.offset_seconds + beat.duration_seconds > duration:
+        beat_end = beat.offset_seconds + beat.duration_seconds + beat.aftermath_seconds
+        if beat_end > duration:
             raise ValueError(f"Fear beat exceeds scene {beat.scene_number} duration")
         if beat.visual_cue == VisualCue.MICRO_PUSH_IN and settings.reduced_motion:
             raise ValueError("Micro push-in is disabled by reduced-motion settings")
         if beat.fear_type == FearType.SUDDEN_REVEAL and not settings.allow_sudden_reveals:
             raise ValueError("Sudden reveals are disabled by viewer settings")
+    if beat_rate > float(preset["max_beats_per_minute"]):
+        raise ValueError("Fear beat density exceeds the selected preset limit")
     return profile
 
 

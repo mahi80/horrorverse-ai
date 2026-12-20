@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field, model_validator
 
-from horrorverse.fear_engine import FearBeat, FearProfile
+from horrorverse.fear_engine import FearProfile
 
 
 class StoryCharacter(BaseModel):

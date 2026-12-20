@@ -228,4 +228,3 @@ def playback_safety_defaults() -> dict:
 def playback_preferences(payload: MobilePlaybackControls) -> dict:
     """Validate and return viewer-selected mobile playback preferences."""
     return mobile_playback_config(payload)
-\n

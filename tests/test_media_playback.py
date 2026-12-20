@@ -6,8 +6,8 @@ import subprocess
 import pytest
 
 from horrorverse.audio import AudioSegment, mix_scene_audio
-from horrorverse.ffmpeg import FFmpegRenderer, RenderScene
 from horrorverse.fear_engine import FearBeat, FearType, VisualCue
+from horrorverse.ffmpeg import FFmpegRenderer, RenderScene
 from horrorverse.multilingual import SubtitleCue, mux_bilingual_mp4, write_srt
 
 pytestmark = pytest.mark.skipif(
