@@ -415,6 +415,37 @@ For each phase:
 
 ---
 
+## Immediate WSL validation handoff — 2026-12-20
+
+**Action requested from the WSL/parallel coding agent:** Pull and validate the latest `main` before further feature work. This handoff covers immutable story-revision and approval-gate hardening.
+
+Expected current `main` commit: `ab8f81cb6aa592c8e761ad69dfab93e3b4dae956`.
+
+Run on the target Ubuntu 24.04 WSL machine:
+
+```bash
+cd ~/horrorverse-ai
+git fetch origin
+git checkout main
+git pull --ff-only origin main
+git rev-parse HEAD
+source .venv/bin/activate
+ruff check .
+pytest -v
+```
+
+Inspect the latest changes in:
+- `src/horrorverse/asset_pipeline.py`: `ensure_story_approved` must gate production on the newest story-package asset only; an older approved revision must not authorize a newer pending/rejected revision.
+- `src/horrorverse/api.py`: each generated story package must use a unique immutable filename; a failed database commit must remove only the newly written revision and leave prior revisions intact.
+- `tests/test_asset_pipeline.py`: regression test must prove older-approved/newer-pending is blocked and becomes allowed only after the newer revision is approved.
+
+Also run the targeted test:
+```bash
+pytest -q tests/test_asset_pipeline.py
+```
+
+Report the exact checked-out SHA, Ruff result, full pytest count, targeted test result, and any failure with sanitized logs. Do not include `.env`, credentials, access tokens, model weights, or generated media. If the checked-out SHA differs from the expected SHA, report it before changing files. Do not mark any phase VERIFIED based on CI alone; update phase status only after relevant workstation acceptance checks pass.
+
 ## 15. Changelog
 
 - 2026-12-20: Initial end-to-end delivery plan created from the current repository and Ubuntu diagnostic baseline.
