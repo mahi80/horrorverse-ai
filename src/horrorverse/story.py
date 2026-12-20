@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field, model_validator
 
+from horrorverse.fear_engine import FearBeat, FearProfile
+
 
 class StoryCharacter(BaseModel):
     name: str = Field(min_length=1, max_length=120)
@@ -33,6 +35,7 @@ class StoryPackage(BaseModel):
     ending: str = Field(min_length=10, max_length=1500)
     characters: list[StoryCharacter] = Field(min_length=1, max_length=20)
     scenes: list[StoryScene] = Field(min_length=1, max_length=120)
+    fear_profile: FearProfile = Field(default_factory=FearProfile)
 
     @model_validator(mode="after")
     def validate_continuity_references(self) -> StoryPackage:
@@ -40,8 +43,11 @@ class StoryPackage(BaseModel):
         if numbers != list(range(1, len(self.scenes) + 1)):
             raise ValueError("Scene numbers must be unique and sequential from 1")
         names = {character.name.casefold() for character in self.characters}
+        scene_durations = {scene.scene_number: scene.duration_seconds for scene in self.scenes}
         for scene in self.scenes:
             unknown = [name for name in scene.characters if name.casefold() not in names]
             if unknown:
                 raise ValueError(f"Scene {scene.scene_number} references unknown characters: {unknown}")
+        from horrorverse.fear_engine import validate_fear_profile
+        validate_fear_profile(self.fear_profile, scene_durations)
         return self
