@@ -389,6 +389,10 @@ def test_local_story_generation_persists_story_characters_and_scenes(
     story_asset = next(asset for asset in assets if asset["asset_type"] == "story_package")
     assert story_asset["metadata_json"]["review_status"] == "pending"
     assert (output_root / story_asset["relative_path"]).is_file()
+    restored = client.get(f"/api/v1/projects/{project_id}/story-package")
+    assert restored.status_code == 200
+    assert restored.json()["story_package"]["title"] == "The Last Train"
+    assert restored.json()["review_status"] == "pending"
 
 
 def test_local_story_generation_does_not_overwrite_existing_scenes(client):
