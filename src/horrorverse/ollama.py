@@ -220,6 +220,70 @@ class OllamaStoryProvider:
             f"Ollama could not produce a valid structured story package: {last_error}"
         ) from last_error
 
+    def translate_captions_to_english(self, source_texts: list[str]) -> list[str]:
+        """Translate short Hindi subtitle lines into natural English captions."""
+        if not source_texts:
+            return []
+        if any(not isinstance(item, str) or not item.strip() for item in source_texts):
+            raise ValueError("Caption source text must contain non-empty strings")
+        prompt = (
+            "Translate each supplied Hindi subtitle line into concise, natural "
+            "English captions for a Hindi-speaking audience that prefers English "
+            "subtitles. Preserve the meaning, suspense and names. Do not add "
+            "explanations, numbering or quotation marks. Use Latin-script English; "
+            "transliterate names rather than writing Devanagari. Keep each line "
+            "short enough to read on a vertical video. Return only JSON in the "
+            "shape {\"captions\":[\"...\"]}, with exactly one translated "
+            "caption for every input line and in the same order.\nINPUT:\n"
+            + json.dumps(source_texts, ensure_ascii=False)
+        )
+        last_error: Exception | None = None
+        for _ in range(2):
+            payload = json.dumps(
+                {
+                    "model": self.model,
+                    "prompt": prompt,
+                    "stream": False,
+                    "format": "json",
+                    "options": {"temperature": 0.1},
+                },
+                ensure_ascii=False,
+            ).encode("utf-8")
+            request = Request(
+                f"{self.base_url}/api/generate",
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                with urlopen(request, timeout=self.timeout_seconds) as response:
+                    result = json.loads(response.read().decode("utf-8"))
+                content = result.get("response")
+                if not isinstance(content, str):
+                    raise ValueError("Ollama translation response is missing")
+                decoded = json.loads(content)
+                captions = decoded.get("captions") if isinstance(decoded, dict) else None
+                if (
+                    not isinstance(captions, list)
+                    or len(captions) != len(source_texts)
+                    or any(not isinstance(item, str) or not item.strip() for item in captions)
+                ):
+                    raise ValueError("Ollama returned the wrong number of English captions")
+                if any(any("\u0900" <= char <= "\u097f" for char in item) for item in captions):
+                    raise ValueError("Ollama returned Devanagari instead of English captions")
+                return [item.strip() for item in captions]
+            except (HTTPError, URLError, TimeoutError, OSError) as exc:
+                raise OllamaError(f"Ollama caption translation request failed: {exc}") from exc
+            except (json.JSONDecodeError, ValueError) as exc:
+                last_error = exc
+                prompt += (
+                    "\nThe previous response was invalid: "
+                    f"{str(exc)[:500]}. Return exactly the requested JSON."
+                )
+        raise OllamaError(
+            f"Ollama could not produce valid English captions: {last_error}"
+        ) from last_error
+
     def list_models(self) -> list[str]:
         """Return locally installed Ollama model tags."""
         request = Request(f"{self.base_url}/api/tags", method="GET")
