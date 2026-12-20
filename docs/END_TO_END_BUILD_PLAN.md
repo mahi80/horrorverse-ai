@@ -486,3 +486,6 @@ For each phase:
 
 
 - 2026-12-20: Added a checksum-verified GET endpoint for retrieving the project's persisted StoryPackage and updated the dashboard to restore it when a project is reopened. This keeps the generated script available after browser refresh and fails closed if the JSON file is missing, corrupted or modified. Added persistence/API coverage.
+
+
+- 2026-12-20: Connected the studio to the local ComfyUI FearVisualGenerator. With an explicit API-format workflow configured, the UI can queue continuity-aware still-image jobs per scene and import completed outputs as pending-review assets. Scenes without a dedicated FearBeat receive restrained psychological composition guidance rather than being skipped. Story approval is required before visual generation/import; each imported image still requires human review. Added ComfyUI environment settings and fallback-beat tests. No checkpoint/workflow file or model weights have been supplied or executed on the target machine; visual generation remains unverified.
