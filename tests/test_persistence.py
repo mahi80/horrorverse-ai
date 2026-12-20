@@ -299,6 +299,15 @@ def test_project_narration_is_persisted_pending_review(client, tmp_path, monkeyp
             "premise": "A night guard hears a train arriving at a closed station.",
         },
     ).json()
+    scene = client.post(
+        f"/api/v1/projects/{project['id']}/scenes",
+        json={
+            "sequence_number": 1,
+            "narration": "The station clock stops.",
+            "duration_seconds": 60,
+        },
+    )
+    assert scene.status_code == 201
     model = tmp_path / "hi_IN-voice.onnx"
     model.write_bytes(b"model")
     output_root = tmp_path / "outputs"
