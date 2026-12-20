@@ -140,3 +140,31 @@ class SceneUpdate(BaseModel):
     duration_seconds: int | None = Field(default=None, ge=1, le=60)
     sound_notes: str | None = None
     status: str | None = Field(default=None, max_length=32)
+
+
+
+class ComfyUIAssetImport(BaseModel):
+    scene_id: int = Field(ge=1)
+    filename: str = Field(min_length=1, max_length=255)
+    subfolder: str = Field(default="", max_length=500)
+    source_type: str = Field(default="output", pattern="^output$")
+    prompt_id: str = Field(min_length=1, max_length=128)
+    generation_metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class AssetReviewRequest(BaseModel):
+    approved: bool
+    reviewer: str = Field(min_length=1, max_length=120)
+    notes: str = Field(default="", max_length=1000)
+
+
+class AssetRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    project_id: int
+    scene_id: int | None
+    asset_type: str
+    relative_path: str
+    checksum: str | None
+    metadata_json: dict[str, Any]
