@@ -13,8 +13,10 @@ from horrorverse.asset_pipeline import (
 from horrorverse.config import settings
 from horrorverse.database import check_database_connection, get_db
 from horrorverse.fear_engine import MobilePlaybackControls, mobile_playback_config
+from horrorverse.ffmpeg import FFmpegRenderer, RenderError
 from horrorverse.models import ProjectRecord
 from horrorverse.schemas import (
+    ApprovedRenderRequest,
     AssetRead,
     AssetReviewRequest,
     ComfyUIAssetImport,
@@ -315,4 +317,45 @@ def get_approved_render_timeline(project_id: int, db: DbSession):
         }
         for index, scene in enumerate(scenes, start=1)
     ]
+\n
+
+@app.post("/api/v1/projects/{project_id}/render-approved")
+def render_approved_project(
+    project_id: int,
+    payload: ApprovedRenderRequest,
+    db: DbSession,
+):
+    _require_project(db, project_id)
+    try:
+        scenes = approved_scene_timeline(
+            db, project_id=project_id, asset_root=settings.output_dir
+        )
+        output_path = (
+            settings.output_dir
+            / "projects"
+            / str(project_id)
+            / "exports"
+            / "episode-master.mp4"
+        )
+        result = FFmpegRenderer().render(
+            scenes,
+            output_path,
+            width=payload.width,
+            height=payload.height,
+            fps=payload.fps,
+            fit_mode=payload.fit_mode,
+            transition_seconds=payload.transition_seconds,
+        )
+    except AssetPipelineError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except (RenderError, ValueError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "status": "rendered",
+        "project_id": project_id,
+        "output_path": result.output_path.as_posix(),
+        "duration_seconds": result.duration_seconds,
+        "width": result.width,
+        "height": result.height,
+    }
 \n
