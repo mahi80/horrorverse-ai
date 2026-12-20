@@ -5,8 +5,6 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from test_story import _valid_package
 
-from test_story import _valid_package
-
 from horrorverse.asset_pipeline import review_asset
 from horrorverse.models import AssetRecord, Base, ProjectRecord, SceneRecord
 from horrorverse.social_teaser import build_social_teaser_timeline
