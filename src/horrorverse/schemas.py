@@ -186,6 +186,11 @@ class SocialTeaserRenderRequest(BaseModel):
     fps: int = Field(default=30, ge=1, le=60)
 
 
+class StoryGenerateRequest(BaseModel):
+    target_duration_minutes: int = Field(default=10, ge=1, le=180)
+    language: str = Field(default="hi", min_length=2, max_length=32)
+
+
 class StoryNarrationRequest(BaseModel):
     story_package: dict[str, Any]
 
