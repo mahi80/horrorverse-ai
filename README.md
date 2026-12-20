@@ -32,6 +32,23 @@ uvicorn horrorverse.api:app --reload
 - API health: http://127.0.0.1:8000/health
 - PostgreSQL connection health: http://127.0.0.1:8000/health/database
 
+## Persistent API and database
+
+The API now supports persistent project, character and scene records. After updating the repository, apply the initial database schema:
+
+```bash
+source .venv/bin/activate
+alembic upgrade head
+```
+
+Open `/docs` to try the endpoints:
+
+- `POST /api/v1/projects`, `GET /api/v1/projects`, `GET /api/v1/projects/{id}`, `PATCH /api/v1/projects/{id}`, `DELETE /api/v1/projects/{id}`
+- `/api/v1/projects/{id}/characters` — create, list, update and delete characters.
+- `/api/v1/projects/{id}/scenes` — create, list, update and delete scenes.
+
+Run the automated tests with `pytest`. Persistence tests use an isolated in-memory SQLite database and do not modify the local PostgreSQL database.
+
 ## GPU models
 
 The installer deliberately does not install PyTorch / Diffusers or download model weights. GPU packages are large and CUDA wheel compatibility must be selected for the current NVIDIA driver. See `docs/ubuntu-setup.md`.
