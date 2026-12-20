@@ -480,3 +480,6 @@ For each phase:
 
 
 - 2026-12-20: Extended the vertical teaser renderer to include the project's latest approved narration track when one exists. The same FFmpeg pass now burns Hindi captions and mixes narration into the social teaser; if a narration asset exists but is pending or checksum-modified, the teaser render fails closed. Added real FFmpeg playback coverage for a captioned portrait MP4 with audio and an approval-gate test. CI must validate this increment; actual Piper voice quality and target WSL playback remain pending.
+
+
+- 2026-12-20: Started Phase 7 with a local, dependency-free studio dashboard served at the FastAPI root URL. It supports project creation/selection, local Ollama Hindi story generation, scene management, asset review, narration generation, master/teaser rendering and campaign-copy preview. Added local story generation persistence: story package JSON, characters and scenes are saved; generated story packages begin pending review, and image import/final rendering now require story approval when a story package exists. Added environment configuration, package-data inclusion, tests and docs/LOCAL_STUDIO.md. This is an early workflow dashboard, not yet the full screenplay/storyboard/gallery/audio editor. CI and WSL browser acceptance remain pending.
