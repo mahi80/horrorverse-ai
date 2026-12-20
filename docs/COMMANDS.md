@@ -45,7 +45,23 @@ Open these addresses in your Windows browser:
 - Application health: http://127.0.0.1:8000/health
 - PostgreSQL connection health: http://127.0.0.1:8000/health/database
 
-## 5. Run tests
+## 5. Apply database migrations
+
+After pulling a version that adds or changes the database schema, run:
+
+```bash
+cd ~/horrorverse-ai
+source .venv/bin/activate
+alembic upgrade head
+```
+
+Check the current migration:
+
+```bash
+alembic current
+```
+
+## 6. Run tests
 
 Open another Ubuntu terminal:
 
@@ -55,14 +71,14 @@ source .venv/bin/activate
 pytest
 ```
 
-## 6. Run the system diagnostic
+## 7. Run the system diagnostic
 
 ```bash
 cd ~/horrorverse-ai
 ./scripts/ubuntu-system-check.sh
 ```
 
-## 7. Publish a diagnostic report to GitHub
+## 8. Publish a diagnostic report to GitHub
 
 The report may contain your machine hostname, database names, and hardware details. Review it before confirming:
 
@@ -71,7 +87,7 @@ cd ~/horrorverse-ai
 ./scripts/ubuntu-system-check.sh --publish
 ```
 
-## 8. Git status and push your own changes
+## 9. Git status and push your own changes
 
 Review what changed:
 
@@ -91,7 +107,7 @@ git push
 
 Do not commit `.env`, passwords, API keys, model weights, or generated media.
 
-## 9. Troubleshooting: PostgreSQL service
+## 10. Troubleshooting: PostgreSQL service
 
 ```bash
 sudo service postgresql status
@@ -99,7 +115,7 @@ sudo service postgresql start
 pg_isready
 ```
 
-## 10. Troubleshooting: GPU visibility
+## 11. Troubleshooting: GPU visibility
 
 ```bash
 nvidia-smi
