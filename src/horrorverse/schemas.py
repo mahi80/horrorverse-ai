@@ -177,3 +177,10 @@ class ApprovedRenderRequest(BaseModel):
     fps: int = Field(default=24, ge=1, le=60)
     fit_mode: str = Field(default="cover", pattern="^(contain|cover)$")
     transition_seconds: float = Field(default=0, ge=0, le=5)
+
+
+
+class SocialCampaignPreviewRequest(BaseModel):
+    story_package: dict[str, Any]
+    canonical_episode_url: str = Field(min_length=12, max_length=500)
+    hashtags: list[str] = Field(default_factory=list, max_length=12)
