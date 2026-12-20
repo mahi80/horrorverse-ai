@@ -87,7 +87,7 @@ class SceneCreate(BaseModel):
     sequence_number: int = Field(ge=1)
     narration: str = ""
     visual_prompt: str = ""
-    duration_seconds: int = Field(default=6, ge=1, le=60)
+    duration_seconds: int = Field(default=6, ge=1, le=180)
     sound_notes: str = ""
 
 
