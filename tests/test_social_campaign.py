@@ -77,3 +77,38 @@ def test_campaign_links_facebook_and_shorts_to_same_full_episode():
 def test_campaign_rejects_non_youtube_destination():
     with pytest.raises(ValueError, match="YouTube video URL"):
         build_social_campaign(_suspense_story(), "https://example.com/video")
+
+
+
+def test_publishing_requires_explicit_approval_and_connected_adapter():
+    from horrorverse.social_publishing import (
+        PublishApprovalError,
+        PublisherUnavailable,
+        PublishingCoordinator,
+    )
+
+    promotion = build_social_campaign(
+        _suspense_story(), "https://youtu.be/abc123"
+    ).promotions[0]
+    coordinator = PublishingCoordinator()
+    with pytest.raises(PublishApprovalError):
+        coordinator.publish(promotion, "episode.mp4", approved=False)
+    with pytest.raises(PublisherUnavailable):
+        coordinator.publish(promotion, "episode.mp4", approved=True)
+
+
+def test_publishing_dispatches_only_after_approval():
+    from horrorverse.social_publishing import PublishState, PublishingCoordinator
+
+    class FakePublisher:
+        def publish(self, promotion, media_path):
+            assert media_path == "teaser.mp4"
+            return "remote-123"
+
+    promotion = build_social_campaign(
+        _suspense_story(), "https://youtu.be/abc123"
+    ).promotions[0]
+    coordinator = PublishingCoordinator({promotion.platform: FakePublisher()})
+    receipt = coordinator.publish(promotion, "teaser.mp4", approved=True)
+    assert receipt.state == PublishState.PUBLISHED
+    assert receipt.remote_id == "remote-123"
