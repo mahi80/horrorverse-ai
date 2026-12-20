@@ -96,9 +96,11 @@ class FFmpegRenderer:
             )
             labels.append(f"[v{index}]")
         filters.append("".join(labels) + f"concat=n={len(scenes)}:v=1:a=0[vout]")
+        if soundtrack is not None:
+            command += ["-i", str(soundtrack.resolve())]
         command += ["-filter_complex", ";".join(filters), "-map", "[vout]"]
         if soundtrack is not None:
-            command += ["-i", str(soundtrack.resolve()), "-map", f"{len(scenes)}:a:0",
+            command += ["-map", f"{len(scenes)}:a:0",
                         "-c:a", "aac", "-b:a", "192k", "-shortest"]
         else:
             command += ["-an"]

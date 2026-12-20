@@ -21,7 +21,10 @@ def _run(*args):
 def _probe(path):
     result = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries",
-         "format=duration:stream=codec_type,width,height:stream_tags=language,title",
+         (
+             "format=duration:stream=codec_type,width,height:stream_disposition=default"
+             ":stream_tags=language,title"
+         ),
          "-of", "json", str(path)],
         check=True, capture_output=True, text=True,
     )
