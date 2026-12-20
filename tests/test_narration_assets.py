@@ -5,7 +5,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from horrorverse.asset_pipeline import AssetPipelineError, review_asset
-from horrorverse.models import AssetRecord, Base, ProjectRecord
+from horrorverse.models import Base, ProjectRecord
 from horrorverse.narration_assets import approved_narration_path, import_narration_track
 
 
