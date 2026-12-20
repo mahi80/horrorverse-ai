@@ -408,9 +408,9 @@ For each phase:
 | 3 | Story and screenplay engine | IN PROGRESS — structured stories now include realism bibles and validated suspense questions/clue/payoff maps; editorial UI, persisted story versions and local-model quality evaluation remain |
 | 4 | Storyboard and image generation | IN PROGRESS — live ComfyUI GPU still generation/import and reboot autostart verified on kavyansh; only one scene image is proven, while remaining-scene generation, continuity/gallery review and complete episode storyboard acceptance remain |
 | 5 | Voice and sound | IN PROGRESS — real Hindi Piper narration rendered, persisted and verified across WSL reboot; short narration density leaves aligned silence, human listening review, dialogue, ambience/effects and final sound design remain |
-| 6 | FFmpeg video assembly | IN PROGRESS — kavyansh reports project 9 16:9 master rendered and validated (1920×1080, 24 fps, H.264/AAC, 210 s, 5,040 frames, decode OK, SHA-256 recorded); teaser timeline defect is being fixed and 9:16 teaser validation remains |
+| 6 | FFmpeg video assembly | VERIFIED — project 9 16:9 master and 9:16 English-captioned social teaser both rendered on kavyansh and passed full decode/FFprobe checks; video and subtitle exports served correctly, with extracted caption frames visually reviewed. See 2026-12-20 WSL verification changelog. Production worker/cancellation and additional quality work remain separate reliability backlog items |
 | 7 | Studio UI | NOT STARTED |
-| 8 | Platform exports and optional publishing | IN PROGRESS — teaser planning/rendering foundations exist; publishing integrations are explicitly DEFERRED until Phases 2–7 produce and verify a complete episode and vertical teaser |
+| 8 | Platform exports and optional publishing | IN PROGRESS — project 9 master/vertical teaser exports and English caption file verified on kavyansh; OAuth, official platform upload integrations and publishing remain deferred pending product-owner approval |
 | 9 | Security and release readiness | NOT STARTED |
 
 ---
@@ -680,3 +680,20 @@ The kavyansh teaser remains unverified until the owner pulls the fix, regenerate
 
 
 - CI evidence for the English-caption implementation: GitHub Actions run `50652478803` on commit `c593388039000c6c78af2fd6b0ddbd52887d1d56` completed successfully on Python 3.11.18. `ruff check .` → All checks passed; `pytest` → **125 passed, 1 warning**. This is CI evidence only; kavyansh must still verify live Ollama translation quality and the rendered teaser.
+
+
+### Kavyansh English-captioned teaser end-to-end verification — 2026-12-20
+
+**Verification source:** owner-provided live WSL report. On kavyansh at Git SHA `c593388` (rebased on `0c1a087`), `.venv/bin/ruff check .` → all checks passed and `.venv/bin/python -m pytest -q` → **125 passed, 1 warning** (Starlette TestClient deprecation). The same report documents the fixes included in `c593388`: remove stray subtitle metadata from the clean full-master response, serve only the English SRT in the export allowlist, map missing Ollama translation response to `OllamaError`, support configurable Ollama timeout (default 180 seconds; kavyansh systemd override 600 seconds), correct test timing to preserve both teaser captions, and update fake provider constructors for the timeout argument.
+
+**Live project 9 teaser render:** `POST /api/v1/projects/9/render-social-teaser` returned HTTP 200. Translation plus render elapsed **23.19 seconds**. Response reports `caption_language=en` and subtitle path `outputs/projects/9/exports/social-teaser.en.srt`.
+
+- Video: `outputs/projects/9/exports/social-teaser.mp4`, 1,302,654 bytes; SHA-256 `90f536044bc752b3bdefe8c0fa0efcd8d031cd4c5df7767d43f93fdd457b620b`.
+- Streams: H.264, 1080×1920, 30 fps, plus AAC audio; both 30.000 seconds. 904 frames decoded; full decode reported `DECODE_OK`. Audio mean volume −20.5 dB, maximum 0.0 dB.
+- English subtitle SRT: 275 bytes. GET `/exports/social-teaser.en.srt` → HTTP 200. GET `/exports/social-teaser.hi.srt` → HTTP 404. Video export response bytes/hash matched the on-disk file.
+- Caption cues reported: 0–24 s, “Kalyani wanders in her old mansion, where she hears a bird's voice every evening.”; 24–27 s, “Kalyani runs home after an unusual protest at the bird market.”; 27–30 s, “Watch the full story on YouTube”.
+- Frames extracted at 2 s, 25 s and 28.5 s were visually inspected. English captions rendered clearly in Noto Sans, with no missing-glyph boxes and no Devanagari script.
+- The Hindi story and Hindi Piper narration remain unchanged; only on-screen captions use English (Latin script). Previously generated `social-teaser.hi.srt` files may remain on disk from older renders, but the endpoint no longer serves them and new renders write `.en.srt`.
+
+**Phase status:** Phase 6 is now **VERIFIED** for the target-workstation end-to-end 16:9 master and 9:16 teaser export/decode/caption checks. Phase 8 remains **IN PROGRESS** because official social account OAuth and platform publishing have not been implemented or tested. Phase 3 remains **IN PROGRESS**: live strict story regeneration for project 10 is a separate pending verification; the earlier qwen2.5:14b attempt exceeded the 180-second default, and kavyansh now configures a 600-second service override. No successful project-10 regeneration is claimed here.
+
