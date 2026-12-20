@@ -544,7 +544,11 @@ def get_project_export(project_id: int, filename: str, db: DbSession):
     if export_root not in export_path.parents or not export_path.is_file():
         raise HTTPException(status_code=404, detail="Export not found")
     media_type = "text/plain" if filename.endswith(".srt") else "video/mp4"
-    return FileResponse(export_path, media_type=media_type, filename=filename)
+    return FileResponse(
+        export_path,
+        media_type=media_type,
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )
 
 
 @app.post("/api/v1/social-campaign/preview")
