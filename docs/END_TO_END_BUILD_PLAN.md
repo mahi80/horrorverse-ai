@@ -489,3 +489,6 @@ For each phase:
 
 
 - 2026-12-20: Connected the studio to the local ComfyUI FearVisualGenerator. With an explicit API-format workflow configured, the UI can queue continuity-aware still-image jobs per scene and import completed outputs as pending-review assets. Scenes without a dedicated FearBeat receive restrained psychological composition guidance rather than being skipped. Story approval is required before visual generation/import; each imported image still requires human review. Added ComfyUI environment settings and fallback-beat tests. No checkpoint/workflow file or model weights have been supplied or executed on the target machine; visual generation remains unverified.
+
+
+- 2026-12-20: Added a project-scoped export playback endpoint restricted to known MP4/SRT filenames and a dashboard video player for the rendered YouTube master and vertical teaser. Added path-traversal/allowlist tests. The local dashboard can now preview the generated outputs without opening the filesystem manually.
