@@ -12,6 +12,22 @@ alembic upgrade head
 alembic current
 ```
 
+## Downgrade and upgrade (reset schema)
+
+Each migration implements `downgrade()`. To reset the local schema to an empty database and re-apply all migrations:
+
+**Warning:** `alembic downgrade base` drops the `projects`, `characters`, `scenes`, `assets` and `jobs` tables and all data in them. Create a backup first if the database holds data you want to keep.
+
+```bash
+cd ~/horrorverse-ai
+source .venv/bin/activate
+alembic downgrade base
+alembic upgrade head
+alembic current
+```
+
+The downgrade/upgrade cycle is also covered by the automated test `tests/test_migrations.py`, which runs Alembic against a temporary SQLite file and never touches the development PostgreSQL database.
+
 ## Create a backup
 
 The installer writes `DATABASE_URL` to the ignored local `.env`. Load it into the current shell without printing it, then create a compressed custom-format dump outside the Git repository:

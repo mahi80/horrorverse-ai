@@ -402,8 +402,8 @@ For each phase:
 
 | Phase | Scope | Initial status |
 |---|---|---|
-| 0 | Ubuntu workstation verification | IMPLEMENTED — initial installer and diagnostics exist; re-verify after latest changes |
-| 1 | PostgreSQL schema, migrations, persistent CRUD | IN PROGRESS — initial schema, migration and CRUD committed; Ubuntu verification and backup/service-layer work remain |
+| 0 | Ubuntu workstation verification | VERIFIED — checks re-run on kavyansh Ubuntu WSL 2026-12-20; see changelog |
+| 1 | PostgreSQL schema, migrations, persistent CRUD | VERIFIED — repository layer, migration test and live PostgreSQL CRUD/restart checks passed on kavyansh 2026-12-20; see changelog |
 | 2 | Local AI runtime and model validation | NOT STARTED |
 | 3 | Story and screenplay engine | NOT STARTED |
 | 4 | Storyboard and image generation | NOT STARTED |
@@ -417,4 +417,6 @@ For each phase:
 
 ## 15. Changelog
 
-- 2026-12-20: Initial end-to-end delivery plan created from the current repository and Ubuntu diagnostic baseline.\n- 2026-12-20: Phase 1 foundation added: SQLAlchemy records for projects, characters, scenes, assets and jobs; Alembic initial migration; request-scoped sessions; persistent project/character/scene CRUD APIs; isolated SQLite persistence tests. Target Ubuntu migration and test run still pending.
+- 2026-12-20: Initial end-to-end delivery plan created from the current repository and Ubuntu diagnostic baseline.
+- 2026-12-20: Phase 1 foundation added: SQLAlchemy records for projects, characters, scenes, assets and jobs; Alembic initial migration; request-scoped sessions; persistent project/character/scene CRUD APIs; isolated SQLite persistence tests.
+- 2026-12-20: Phase 1 verified on kavyansh (Ubuntu 24.04 WSL). Changes: fixed missing `JobRecord.project` relationship that broke all mapper configuration; extracted `src/horrorverse/repository.py` so SQL stays out of API route functions (`api.py` now uses `Annotated[Session, Depends(get_db)]`); narrowed `/health/database` exception handling to `SQLAlchemyError`; added `tests/test_migrations.py` running `alembic upgrade head` / `downgrade base` / `upgrade head` against a temporary SQLite file (development PostgreSQL untouched) plus a migrated-schema vs model-column parity check; documented schema downgrade/upgrade in `docs/DATABASE_OPERATIONS.md`; fixed all ruff findings across the repo. Checks actually run on kavyansh: `pytest` → 8 passed, 1 warning (Starlette TestClient deprecation); `ruff check .` → All checks passed; `alembic downgrade base` then `alembic upgrade head` on the dev PostgreSQL → tables after downgrade `['alembic_version']`, after upgrade `['alembic_version', 'assets', 'characters', 'jobs', 'projects', 'scenes']`, `alembic current` → `0001_initial (head)`; live API on `127.0.0.1:8000` → POST project/character/scene 201, API process restarted, GET project/characters/scenes still returned the records, PATCH 200, DELETE 204, GET 404, project list empty after cleanup; Phase 0 re-check → `pg_isready` accepting connections, psql 16.16, ffmpeg 6.1.1, Python 3.12.3, `nvidia-smi` reports RTX 4080 Laptop GPU 12282 MiB, `.env` matched by `.gitignore`, `/health` and `/health/database` 200 ok. Phases 2–9 remain NOT STARTED.
