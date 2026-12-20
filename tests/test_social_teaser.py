@@ -144,4 +144,5 @@ def test_teaser_captions_follow_approved_pre_payoff_scene_timing(teaser_db):
     text = captions.read_text(encoding="utf-8")
     assert "00:00:00,000 --> 00:00:12,000" in text
     assert "स्टेशन पर हवा अचानक थम जाती है" in text
+    assert "पूरी कहानी YouTube पर देखें" in text
     assert "जवाब मिलता है" not in text
