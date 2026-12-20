@@ -1,0 +1,123 @@
+"""Render cliffhanger-first vertical teasers from approved project imagery."""
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from horrorverse.asset_pipeline import AssetPipelineError, _safe_child
+from horrorverse.ffmpeg import FFmpegRenderer, RenderResult, RenderScene
+from horrorverse.models import AssetRecord, SceneRecord
+from horrorverse.story import StoryPackage
+
+
+def build_social_teaser_timeline(
+    db: Session,
+    *,
+    project_id: int,
+    asset_root: Path,
+    story: StoryPackage,
+    max_duration_seconds: int = 30,
+) -> list[RenderScene]:
+    """Select approved pre-payoff frames and cap the teaser at the requested duration."""
+    if not 15 <= max_duration_seconds <= 60:
+        raise ValueError("Social teaser duration must be between 15 and 60 seconds")
+
+    payoff_scenes = {
+        beat.payoff_scene for beat in story.narrative_quality.suspense_beats
+    }
+    setup_scenes = {
+        beat.scene_number for beat in story.narrative_quality.suspense_beats
+    }
+    scene_rows = list(
+        db.scalars(
+            select(SceneRecord)
+            .where(SceneRecord.project_id == project_id)
+            .order_by(SceneRecord.sequence_number)
+        ).all()
+    )
+    if not scene_rows:
+        raise AssetPipelineError("Project has no scenes for a social teaser")
+
+    if setup_scenes:
+        eligible = [
+            scene for scene in scene_rows
+            if scene.sequence_number not in payoff_scenes
+            and scene.sequence_number <= max(setup_scenes)
+        ]
+    else:
+        # Without an explicit suspense map, protect the final scene from spoilers.
+        eligible = scene_rows[:-1]
+
+    timeline: list[RenderScene] = []
+    remaining = float(max_duration_seconds)
+    for scene in eligible:
+        if remaining <= 0:
+            break
+        candidates = list(
+            db.scalars(
+                select(AssetRecord)
+                .where(
+                    AssetRecord.project_id == project_id,
+                    AssetRecord.scene_id == scene.id,
+                    AssetRecord.asset_type == "fear_frame",
+                )
+                .order_by(AssetRecord.id.desc())
+            ).all()
+        )
+        approved = next(
+            (
+                asset for asset in candidates
+                if asset.metadata_json.get("review_status") == "approved"
+            ),
+            None,
+        )
+        if approved is None:
+            raise AssetPipelineError(
+                f"Scene {scene.sequence_number} has no approved fear frame"
+            )
+        media_path = _safe_child(asset_root, approved.relative_path)
+        if not media_path.is_file():
+            raise AssetPipelineError(
+                f"Approved asset file is missing for scene {scene.sequence_number}"
+            )
+        digest = hashlib.sha256(media_path.read_bytes()).hexdigest()
+        if digest != approved.checksum:
+            raise AssetPipelineError(
+                f"Approved asset checksum mismatch for scene {scene.sequence_number}"
+            )
+        duration = min(float(scene.duration_seconds), remaining)
+        timeline.append(RenderScene(media_path, duration))
+        remaining -= duration
+
+    if len(timeline) < 2:
+        raise AssetPipelineError(
+            "At least two approved pre-payoff scene frames are required for a teaser"
+        )
+    return timeline
+
+
+def render_social_teaser(
+    db: Session,
+    *,
+    project_id: int,
+    asset_root: Path,
+    output_path: Path,
+    story: StoryPackage,
+    max_duration_seconds: int = 30,
+    fps: int = 30,
+    renderer: FFmpegRenderer | None = None,
+) -> RenderResult:
+    """Render a 9:16 teaser without including mapped suspense payoff scenes."""
+    timeline = build_social_teaser_timeline(
+        db,
+        project_id=project_id,
+        asset_root=asset_root,
+        story=story,
+        max_duration_seconds=max_duration_seconds,
+    )
+    return (renderer or FFmpegRenderer()).render_vertical_teaser(
+        timeline, output_path, fps=fps
+    )
