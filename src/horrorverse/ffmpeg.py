@@ -53,6 +53,7 @@ class FFmpegRenderer:
         height: int = 1080,
         fps: int = 24,
         soundtrack: Path | None = None,
+        narration_track: Path | None = None,
         crf: int = 20,
         fit_mode: str = "contain",
         transition_seconds: float = 0.0,
@@ -86,6 +87,8 @@ class FFmpegRenderer:
                 raise ValueError(f"Unsupported scene media type: {scene.media_path.suffix}")
         if soundtrack is not None and not soundtrack.is_file():
             raise FileNotFoundError(soundtrack)
+        if narration_track is not None and not narration_track.is_file():
+            raise FileNotFoundError(narration_track)
         if subtitle_path is not None:
             if not subtitle_path.is_file():
                 raise FileNotFoundError(subtitle_path)
@@ -174,7 +177,21 @@ class FFmpegRenderer:
             )
             video_label = "[vsub]"
         command += ["-filter_complex", ";".join(filters), "-map", video_label]
-        if soundtrack is not None:
+        if narration_track is not None:
+            narration_index = len(scenes) + (1 if soundtrack is not None else 0)
+            command += ["-i", str(narration_track.resolve())]
+            filters.append(f"[{narration_index}:a]volume=1[narration]")
+            if soundtrack is not None:
+                filters.append(
+                    f"[narration]{audio_label}amix=inputs=2:duration=longest:"
+                    "normalize=0,alimiter=limit=0.95[aout]"
+                )
+            else:
+                filters.append("[narration]anull[aout]")
+            # Rebuild the filter graph after adding the narration input.
+            command[command.index("-filter_complex") + 1] = ";".join(filters)
+            command += ["-map", "[aout]", "-c:a", "aac", "-b:a", "192k", "-shortest"]
+        elif soundtrack is not None:
             command += ["-map", audio_label if fear_beats else f"{len(scenes)}:a:0",
                         "-c:a", "aac", "-b:a", "192k", "-shortest"]
         else:
