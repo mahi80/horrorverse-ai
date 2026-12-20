@@ -1,5 +1,8 @@
+from datetime import datetime
 from enum import StrEnum
-from pydantic import BaseModel, Field
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ProjectStatus(StrEnum):
@@ -26,6 +29,8 @@ class CreateProjectRequest(BaseModel):
     premise: str = Field(min_length=10, max_length=5000)
     target_platforms: list[str] = Field(default_factory=lambda: ["youtube"])
     visual_style: str = "cinematic dark horror"
+    language: str = Field(default="en", min_length=2, max_length=32)
+    target_duration_minutes: int = Field(default=10, ge=1, le=180)
 
 
 class Project(BaseModel):
@@ -35,3 +40,65 @@ class Project(BaseModel):
     status: ProjectStatus = ProjectStatus.DRAFT
     target_platforms: list[str]
     scenes: list[Scene] = Field(default_factory=list)
+
+
+class ProjectRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    premise: str
+    status: str
+    target_platforms: list[str]
+    visual_style: str
+    language: str
+    target_duration_minutes: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class ProjectUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=160)
+    premise: str | None = Field(default=None, min_length=10, max_length=5000)
+    status: str | None = Field(default=None, max_length=32)
+    target_platforms: list[str] | None = None
+    visual_style: str | None = Field(default=None, max_length=240)
+    language: str | None = Field(default=None, min_length=2, max_length=32)
+    target_duration_minutes: int | None = Field(default=None, ge=1, le=180)
+
+
+class CharacterCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str = ""
+    visual_reference: dict[str, Any] = Field(default_factory=dict)
+
+
+class CharacterRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    project_id: int
+    name: str
+    description: str
+    visual_reference: dict[str, Any]
+
+
+class SceneCreate(BaseModel):
+    sequence_number: int = Field(ge=1)
+    narration: str = ""
+    visual_prompt: str = ""
+    duration_seconds: int = Field(default=6, ge=1, le=60)
+    sound_notes: str = ""
+
+
+class SceneRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    project_id: int
+    sequence_number: int
+    narration: str
+    visual_prompt: str
+    duration_seconds: int
+    sound_notes: str
+    status: str
