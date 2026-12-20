@@ -102,3 +102,46 @@ def test_voice_preview_uses_configured_local_piper(tmp_path, monkeypatch):
     assert response.status_code == 200
     assert response.json()["status"] == "generated"
     assert response.json()["character_count"] == 6
+
+
+
+def test_story_voice_render_requires_local_voice_model(monkeypatch):
+    monkeypatch.setattr("horrorverse.api.settings.piper_model_path", None)
+    response = client.post(
+        "/api/v1/voice/render-story",
+        json={"story_package": {"title": "The Last Train"}},
+    )
+    assert response.status_code == 503
+
+
+def test_story_voice_render_returns_scene_audio_paths(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    from horrorverse.story import StoryPackage
+    from test_story import _valid_package
+
+    model = tmp_path / "hi_IN-voice.onnx"
+    model.write_bytes(b"model")
+    monkeypatch.setattr("horrorverse.api.settings.piper_model_path", model)
+    monkeypatch.setattr("horrorverse.api.settings.output_dir", tmp_path / "outputs")
+    scene_audio = tmp_path / "scene-001.wav"
+    output = tmp_path / "story.m4a"
+
+    def fake_render(story, provider, render_dir, output_path):
+        assert isinstance(story, StoryPackage)
+        return SimpleNamespace(
+            output_path=output,
+            scene_audio_paths=(scene_audio,),
+            total_duration_seconds=60.0,
+        )
+
+    with patch("horrorverse.api.render_story_narration", side_effect=fake_render):
+        response = client.post(
+            "/api/v1/voice/render-story",
+            json={"story_package": _valid_package()},
+        )
+    assert response.status_code == 200
+    assert response.json()["status"] == "generated"
+    assert response.json()["duration_seconds"] == 60.0
+    assert response.json()["scene_audio_paths"] == [scene_audio.as_posix()]
