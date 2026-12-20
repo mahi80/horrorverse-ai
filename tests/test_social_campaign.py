@@ -112,3 +112,23 @@ def test_publishing_dispatches_only_after_approval():
     receipt = coordinator.publish(promotion, "teaser.mp4", approved=True)
     assert receipt.state == PublishState.PUBLISHED
     assert receipt.remote_id == "remote-123"
+
+
+
+def test_social_campaign_preview_api_returns_all_platforms():
+    from fastapi.testclient import TestClient
+
+    from horrorverse.api import app
+
+    story = _suspense_story()
+    response = TestClient(app).post(
+        "/api/v1/social-campaign/preview",
+        json={
+            "story_package": story.model_dump(mode="json"),
+            "canonical_episode_url": "https://www.youtube.com/watch?v=abc123",
+        },
+    )
+    assert response.status_code == 200
+    campaign = response.json()
+    assert len(campaign["promotions"]) == 3
+    assert campaign["canonical_episode_url"] == "https://www.youtube.com/watch?v=abc123"
