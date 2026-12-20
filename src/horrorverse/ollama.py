@@ -112,7 +112,7 @@ class OllamaStoryProvider:
                 result = json.loads(response.read().decode("utf-8"))
             content = result.get("response")
             if not isinstance(content, str):
-                raise ValueError("Ollama response field is missing")
+                raise OllamaError("Ollama response field is missing")
             return StoryPackage.model_validate_json(content)
         except (
             HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError,
