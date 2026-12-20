@@ -175,7 +175,7 @@ def test_story_package_approval_gates_visual_asset_import(asset_db):
     )
     session.add(story_asset)
     session.commit()
-    with pytest.raises(AssetPipelineError, match="Story package must be approved"):
+    with pytest.raises(AssetPipelineError, match="Latest story package must be approved"):
         _import(session, project_id, scene_id, root / "managed", output)
     review_asset(session, story_asset, approved=True, reviewer="Director")
     imported = _import(session, project_id, scene_id, root / "managed", output)
