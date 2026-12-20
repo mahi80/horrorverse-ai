@@ -209,3 +209,24 @@ def test_renderer_mixes_narration_and_background_music(tmp_path):
     streams = _probe(output)["streams"]
     assert result.output_path.is_file()
     assert len([stream for stream in streams if stream["codec_type"] == "audio"]) == 1
+
+
+def test_renderer_trims_audio_longer_than_scene_timeline(tmp_path):
+    image, _, _ = _make_fixture_media(tmp_path)
+    long_narration = tmp_path / "long-narration.wav"
+    _run("ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+         "-f", "lavfi", "-i", "sine=frequency=440:duration=3",
+         "-c:a", "pcm_s16le", str(long_narration))
+    output = tmp_path / "trimmed-teaser.mp4"
+    result = FFmpegRenderer().render_vertical_teaser(
+        [RenderScene(image, 1.0)],
+        output,
+        fps=12,
+        crf=30,
+        narration_track=long_narration,
+    )
+    assert 0.8 <= result.duration_seconds <= 1.3
+    streams = _probe(output)["streams"]
+    assert any(stream["codec_type"] == "video" for stream in streams)
+    assert any(stream["codec_type"] == "audio" for stream in streams)
+

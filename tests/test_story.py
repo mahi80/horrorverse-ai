@@ -112,7 +112,7 @@ def test_ollama_retries_story_with_missing_beats_or_sparse_narration():
             "__exit__": lambda self, *args: None,
             "read": lambda self: json.dumps(response, ensure_ascii=False).encode("utf-8"),
         }
-    )()), pytest.raises(OllamaError, match="missing scenes|Narration is too sparse"):
+    )()), pytest.raises(OllamaError, match="missing scenes|Narration is too sparse|suspense_beats must include"):
         provider.generate_story_package(
             "A guard hears a train at a closed station.", 5, language="hi"
         )

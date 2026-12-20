@@ -97,6 +97,9 @@ class FFmpegRenderer:
         if not self.available():
             raise RenderError("FFmpeg and FFprobe must both be installed and on PATH")
 
+        timeline_duration = sum(scene.duration_seconds for scene in scenes)
+        if transition_seconds:
+            timeline_duration -= transition_seconds * (len(scenes) - 1)
         output_path = output_path.expanduser().resolve()
         output_path.parent.mkdir(parents=True, exist_ok=True)
         command = [self.ffmpeg, "-hide_banner", "-y"]
@@ -164,6 +167,12 @@ class FFmpegRenderer:
             if fear_beats:
                 filters.append(f"{audio_label}anull[aout]")
                 audio_label = "[aout]"
+            if narration_track is None:
+                filters.append(
+                    f"{audio_label}atrim=duration={timeline_duration:.6f},"
+                    "asetpts=PTS-STARTPTS[atrimmed]"
+                )
+                audio_label = "[atrimmed]"
         video_label = "[vout]"
         if subtitle_path is not None:
             subtitle_file = str(subtitle_path.resolve())
@@ -180,11 +189,15 @@ class FFmpegRenderer:
         if narration_track is not None:
             command += ["-i", str(narration_track.resolve())]
             narration_index = len(scenes) + (1 if soundtrack is not None else 0)
-            filters.append(f"[{narration_index}:a]volume=1[narration]")
+            filters.append(
+                f"[{narration_index}:a]volume=1,"
+                f"atrim=duration={timeline_duration:.6f},asetpts=PTS-STARTPTS[narration]"
+            )
             if soundtrack is not None:
                 filters.append(
                     f"[narration]{audio_label}amix=inputs=2:duration=longest:"
-                    "normalize=0,alimiter=limit=0.95[aout]"
+                    "normalize=0,alimiter=limit=0.95,"
+                    f"atrim=duration={timeline_duration:.6f},asetpts=PTS-STARTPTS[aout]"
                 )
             else:
                 filters.append("[narration]anull[aout]")
@@ -192,7 +205,7 @@ class FFmpegRenderer:
         if narration_index is not None:
             command += ["-map", "[aout]", "-c:a", "aac", "-b:a", "192k", "-shortest"]
         elif soundtrack is not None:
-            command += ["-map", audio_label if fear_beats else f"{len(scenes)}:a:0",
+            command += ["-map", audio_label,
                         "-c:a", "aac", "-b:a", "192k", "-shortest"]
         else:
             command += ["-an"]
