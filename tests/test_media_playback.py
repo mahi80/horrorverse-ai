@@ -190,3 +190,22 @@ def test_vertical_teaser_burns_hindi_srt_captions(tmp_path):
         stream["codec_type"] == "video"
         for stream in _probe(output)["streams"]
     )
+
+
+
+def test_renderer_mixes_narration_and_background_music(tmp_path):
+    image, narration, soundtrack = _make_fixture_media(tmp_path)
+    output = tmp_path / "narrated-episode.mp4"
+    result = FFmpegRenderer().render(
+        [RenderScene(image, 1.0)],
+        output,
+        width=320,
+        height=240,
+        fps=12,
+        soundtrack=soundtrack,
+        narration_track=narration,
+        crf=30,
+    )
+    streams = _probe(output)["streams"]
+    assert result.output_path.is_file()
+    assert len([stream for stream in streams if stream["codec_type"] == "audio"]) == 1
