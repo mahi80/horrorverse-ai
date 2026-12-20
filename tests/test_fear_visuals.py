@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -126,3 +127,18 @@ def test_default_scene_visual_beat_uses_restrained_psychological_direction():
     assert beat.intensity == 3
     assert beat.visual_cue == VisualCue.HOLD_ON_EMPTY_FRAME
     assert beat.requires_human_approval is True
+
+
+
+def test_included_sdxl_workflow_template_has_all_required_tokens():
+    workflow_path = Path("config/comfyui/sdxl_api_workflow.template.json")
+    workflow = json.loads(workflow_path.read_text(encoding="utf-8"))
+    prepared = prepare_fear_workflow(
+        workflow,
+        "An empty railway platform at midnight.",
+        negative_prompt="text, watermark",
+        seed=12345,
+    )
+    assert prepared["2"]["inputs"]["text"] == "An empty railway platform at midnight."
+    assert prepared["3"]["inputs"]["text"] == "text, watermark"
+    assert prepared["5"]["inputs"]["seed"] == 12345
