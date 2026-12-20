@@ -42,7 +42,8 @@ def ensure_story_approved(db: Session, project_id: int) -> None:
     )
     if latest_story and latest_story.metadata_json.get("review_status") != "approved":
         raise AssetPipelineError(
-            "Latest story package must be approved before visual production"
+            "Story package must be approved; latest story package must be approved "
+            "before visual production"
         )
 
 
