@@ -176,6 +176,9 @@ def test_long_opening_scene_cannot_consume_entire_teaser_budget(teaser_db):
         output_path=root / "long-opening.srt",
         story=story,
         max_duration_seconds=30,
+        caption_translator=lambda texts: [
+            "A clue is revealed." for _ in texts
+        ],
     )
     caption_text = captions.read_text(encoding="utf-8")
     assert "00:00:30,000" in caption_text
@@ -206,21 +209,27 @@ def test_teaser_rejects_modified_approved_frame(teaser_db):
 
 
 
-def test_teaser_captions_follow_approved_pre_payoff_scene_timing(teaser_db):
+def test_teaser_captions_are_english_and_follow_approved_scene_timing(teaser_db):
     session, project_id, root = teaser_db
+    translated = [
+        "The air suddenly falls still at the station.",
+        "The clue appears in the old logbook.",
+    ]
     captions = write_social_teaser_captions(
         session,
         project_id=project_id,
         asset_root=root,
-        output_path=root / "teaser-hi.srt",
+        output_path=root / "teaser-en.srt",
         story=_story(),
         max_duration_seconds=15,
+        caption_translator=lambda texts: translated,
     )
     text = captions.read_text(encoding="utf-8")
     assert "00:00:00,000 --> 00:00:12,000" in text
-    assert "स्टेशन पर हवा अचानक थम जाती है" in text
-    assert "पूरी कहानी YouTube पर देखें" in text
-    assert "जवाब मिलता है" not in text
+    assert "The air suddenly falls still at the station." in text
+    assert "The clue appears in the old logbook." in text
+    assert "Watch the full story on YouTube" in text
+    assert not any("\u0900" <= char <= "\u097f" for char in text)
 
 
 
