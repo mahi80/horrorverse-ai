@@ -1,4 +1,5 @@
 import subprocess
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -14,15 +15,18 @@ def test_piper_rejects_empty_or_oversized_text(tmp_path):
         provider.synthesize("x" * 5001, tmp_path / "speech.wav")
 
 
-def test_piper_requires_explicit_local_model(tmp_path):
-    provider = PiperTTSProvider(tmp_path / "missing.onnx")
-    with pytest.raises(TTSError, match="model does not exist"):
+def test_piper_requires_model_and_voice_config(tmp_path):
+    model = tmp_path / "voice.onnx"
+    model.write_bytes(b"model-placeholder")
+    provider = PiperTTSProvider(model)
+    with pytest.raises(TTSError, match="voice config does not exist"):
         provider.synthesize("नमस्ते", tmp_path / "speech.wav")
 
 
 def test_piper_synthesizes_to_wav_without_shell(tmp_path, monkeypatch):
     model = tmp_path / "hi_IN-voice.onnx"
     model.write_bytes(b"model-placeholder")
+    Path(f"{model}.json").write_text("{}", encoding="utf-8")
     output = tmp_path / "nested" / "speech.wav"
     provider = PiperTTSProvider(model, executable="piper")
     monkeypatch.setattr("horrorverse.tts.shutil.which", lambda _: "/usr/bin/piper")
@@ -46,6 +50,7 @@ def test_piper_synthesizes_to_wav_without_shell(tmp_path, monkeypatch):
 def test_piper_wraps_process_failure(tmp_path, monkeypatch):
     model = tmp_path / "voice.onnx"
     model.write_bytes(b"model-placeholder")
+    Path(f"{model}.json").write_text("{}", encoding="utf-8")
     provider = PiperTTSProvider(model)
     monkeypatch.setattr("horrorverse.tts.shutil.which", lambda _: "/usr/bin/piper")
     with (
