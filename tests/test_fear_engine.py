@@ -68,3 +68,29 @@ def test_mobile_policy_caps_audio_and_disables_flash_and_strobe():
     assert policy["flash_effects"] is False
     assert policy["strobe_effects"] is False
     assert policy["haptics_require_opt_in"] is True
+
+
+
+def test_preset_caps_intensity_and_requires_human_approval():
+    intense = _beat(intensity=5)
+    profile = FearProfile(preset=3, name="suspenseful", beats=[intense])
+    with pytest.raises(ValueError, match="intensity exceeds"):
+        validate_fear_profile(profile, {1: 60})
+    unreviewed = _beat(requires_human_approval=False)
+    profile = FearProfile(beats=[unreviewed])
+    with pytest.raises(ValueError, match="human approval"):
+        validate_fear_profile(profile, {1: 60})
+
+
+def test_preset_caps_fear_beat_density():
+    beats = [
+        _beat(offset_seconds=1),
+        _beat(offset_seconds=3),
+        _beat(offset_seconds=5),
+        _beat(offset_seconds=7),
+        _beat(offset_seconds=9),
+        _beat(offset_seconds=11),
+    ]
+    profile = FearProfile(preset=5, name="extreme_cinematic", beats=beats)
+    with pytest.raises(ValueError, match="density"):
+        validate_fear_profile(profile, {1: 60})
