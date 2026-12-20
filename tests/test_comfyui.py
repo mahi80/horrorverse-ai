@@ -48,3 +48,21 @@ def test_history_rejects_path_injection():
 def test_comfyui_health_returns_false_on_unavailable_server():
     with patch.object(ComfyUIClient, "_request", side_effect=ComfyUIError("offline")):
         assert ComfyUIClient().health() is False
+
+
+
+def test_submit_workflow_payload_uses_comfyui_prompt_endpoint():
+    client = ComfyUIClient()
+    workflow = {"1": {"class_type": "SaveImage", "inputs": {}}}
+    with patch.object(client, "_request", return_value={"prompt_id": "payload-1"}) as request:
+        assert client.submit_workflow_payload(workflow, "test-client") == "payload-1"
+    assert request.call_args.args[0] == "/prompt"
+    assert request.call_args.args[1] == {
+        "prompt": workflow,
+        "client_id": "test-client",
+    }
+
+
+def test_submit_workflow_payload_rejects_empty_graph():
+    with pytest.raises(ValueError, match="non-empty"):
+        ComfyUIClient().submit_workflow_payload({})
