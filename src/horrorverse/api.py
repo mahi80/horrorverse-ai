@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from horrorverse.config import settings
+from horrorverse.database import check_database_connection
 from horrorverse.schemas import CreateProjectRequest
 
 app = FastAPI(title=settings.app_name, version="0.1.0")
@@ -8,6 +9,15 @@ app = FastAPI(title=settings.app_name, version="0.1.0")
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "horrorverse-ai"}
+
+
+@app.get("/health/database")
+def database_health() -> dict[str, str]:
+    connected = check_database_connection()
+    return {
+        "status": "ok" if connected else "unavailable",
+        "database": "postgresql",
+    }
 
 
 @app.get("/api/v1/capabilities")
