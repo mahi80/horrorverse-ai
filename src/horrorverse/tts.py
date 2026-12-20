@@ -39,7 +39,12 @@ class PiperTTSProvider:
         self.noise_w_scale = noise_w_scale
 
     def available(self) -> bool:
-        return shutil.which(self.executable) is not None and self.model_path.is_file()
+        model_config = Path(f"{self.model_path}.json")
+        return (
+            shutil.which(self.executable) is not None
+            and self.model_path.is_file()
+            and model_config.is_file()
+        )
 
     def synthesize(self, text: str, output_path: Path) -> SpeechResult:
         """Write speech to WAV; never download voices or invoke a shell."""
