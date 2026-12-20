@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Response, status
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from horrorverse import repository
@@ -15,6 +16,8 @@ from horrorverse.database import check_database_connection, get_db
 from horrorverse.fear_engine import MobilePlaybackControls, mobile_playback_config
 from horrorverse.ffmpeg import FFmpegRenderer, RenderError
 from horrorverse.models import ProjectRecord
+from horrorverse.social_campaign import build_social_campaign
+from horrorverse.story import StoryPackage
 from horrorverse.schemas import (
     ApprovedRenderRequest,
     AssetRead,
@@ -32,6 +35,7 @@ from horrorverse.schemas import (
     SceneCreate,
     SceneRead,
     SceneUpdate,
+    SocialCampaignPreviewRequest,
 )
 
 app = FastAPI(title=settings.app_name, version="0.2.0")
@@ -357,3 +361,18 @@ def render_approved_project(
         "width": result.width,
         "height": result.height,
     }
+
+@app.post("/api/v1/social-campaign/preview")
+def preview_social_campaign(payload: SocialCampaignPreviewRequest):
+    """Build platform-specific teaser scripts from an approved story package."""
+    try:
+        story = StoryPackage.model_validate(payload.story_package)
+        campaign = build_social_campaign(
+            story,
+            payload.canonical_episode_url,
+            hashtags=payload.hashtags,
+        )
+    except (ValidationError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return campaign.model_dump(mode="json")
+\n
