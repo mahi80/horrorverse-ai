@@ -731,7 +731,8 @@ def generate_project_story(
         ]
     )
 
-    story_dir = settings.output_dir / "projects" / str(project_id) / "story"
+    story_root = settings.output_dir.resolve()
+    story_dir = story_root / "projects" / str(project_id) / "story"
     story_dir.mkdir(parents=True, exist_ok=True)
     story_path = story_dir / f"story-package-{uuid4().hex}.json"
     serialized = story.model_dump_json(indent=2)
@@ -740,7 +741,7 @@ def generate_project_story(
         project_id=project_id,
         scene_id=None,
         asset_type="story_package",
-        relative_path=story_path.relative_to(settings.output_dir.resolve()).as_posix(),
+        relative_path=story_path.relative_to(story_root).as_posix(),
         checksum=hashlib.sha256(serialized.encode("utf-8")).hexdigest(),
         metadata_json={
             "review_status": "pending",
