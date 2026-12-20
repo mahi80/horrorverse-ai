@@ -5,7 +5,10 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from horrorverse.asset_pipeline import review_asset
 from horrorverse.models import AssetRecord, Base, ProjectRecord, SceneRecord
-from horrorverse.social_teaser import build_social_teaser_timeline
+from horrorverse.social_teaser import (
+    build_social_teaser_timeline,
+    write_social_teaser_captions,
+)
 from horrorverse.story import StoryPackage
 from test_story import _valid_package
 
@@ -124,3 +127,20 @@ def test_teaser_rejects_modified_approved_frame(teaser_db):
         build_social_teaser_timeline(
             session, project_id=project_id, asset_root=root, story=_story()
         )
+
+
+
+def test_teaser_captions_follow_approved_pre_payoff_scene_timing(teaser_db):
+    session, project_id, root = teaser_db
+    captions = write_social_teaser_captions(
+        session,
+        project_id=project_id,
+        asset_root=root,
+        output_path=root / "teaser-hi.srt",
+        story=_story(),
+        max_duration_seconds=15,
+    )
+    text = captions.read_text(encoding="utf-8")
+    assert "00:00:00,000 --> 00:00:12,000" in text
+    assert "स्टेशन पर हवा अचानक थम जाती है" in text
+    assert "जवाब मिलता है" not in text
