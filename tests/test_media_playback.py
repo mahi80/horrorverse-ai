@@ -167,3 +167,26 @@ def test_fear_beat_audio_ducking_produces_playable_episode(tmp_path):
     streams = _probe(output)["streams"]
     assert 0.8 <= result.duration_seconds <= 1.3
     assert any(stream["codec_type"] == "audio" for stream in streams)
+
+
+
+def test_vertical_teaser_burns_hindi_srt_captions(tmp_path):
+    image, _, _ = _make_fixture_media(tmp_path)
+    captions = write_srt(
+        [SubtitleCue(0.0, 0.9, "दरवाज़ा अपने आप खुल गया।")],
+        tmp_path / "captions-hi.srt",
+    )
+    output = tmp_path / "captioned-teaser.mp4"
+    result = FFmpegRenderer().render_vertical_teaser(
+        [RenderScene(image, 1.0)],
+        output,
+        fps=12,
+        crf=30,
+        subtitle_path=captions,
+    )
+    assert result.output_path.is_file()
+    assert (result.width, result.height) == (1080, 1920)
+    assert any(
+        stream["codec_type"] == "video"
+        for stream in _probe(output)["streams"]
+    )
