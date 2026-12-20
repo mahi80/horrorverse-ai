@@ -14,6 +14,36 @@ class OllamaError(RuntimeError):
     """Raised when the local Ollama service cannot generate a story."""
 
 
+def _validate_live_story_production_quality(package: StoryPackage) -> None:
+    """Reject production-incomplete live drafts without tightening base schemas."""
+    scene_numbers = {scene.scene_number for scene in package.scenes}
+    beats_by_scene = {beat.scene_number for beat in package.fear_profile.beats}
+    missing_beats = sorted(scene_numbers - beats_by_scene)
+    if missing_beats:
+        raise ValueError(
+            "fear_profile.beats must include at least one beat for every scene; "
+            f"missing scenes: {missing_beats}"
+        )
+    if not package.narrative_quality.suspense_beats:
+        raise ValueError(
+            "narrative_quality.suspense_beats must include at least one "
+            "planted clue with a later payoff"
+        )
+    short_scenes = []
+    for scene in package.scenes:
+        spoken_words = len(scene.narration.split())
+        minimum_words = int(scene.duration_seconds * 2)
+        if spoken_words < minimum_words:
+            short_scenes.append(
+                f"scene {scene.scene_number}: {spoken_words}/{minimum_words} words"
+            )
+    if short_scenes:
+        raise ValueError(
+            "Narration is too sparse for scene timing; target 120-150 spoken "
+            "words per minute (minimum 2 words/second): " + "; ".join(short_scenes)
+        )
+
+
 class OllamaStoryProvider:
     """Implements the StoryProvider contract using Ollama's local HTTP API."""
 
@@ -114,7 +144,23 @@ class OllamaStoryProvider:
             "entries: setup, reveal, visual cue, audio cue, silence-before "
             "and aftermath. Preset 5 means extreme cinematic story intensity, "
             "not unsafe playback: no strobe/flashing, no unbounded volume, "
-            "and every scare requires human approval. Do not add markdown fences. "
+            "and every scare requires human approval. "
+            "NON-NEGOTIABLE STRUCTURE: fear_profile.beats must contain at least "
+            "one valid FearBeat for EVERY scene, sorted by scene_number then "
+            "offset_seconds. Each beat must fit inside its scene duration; use "
+            "an offset leaving room for duration and aftermath. Never return "
+            "an empty fear beats array. "
+            "narrative_quality.suspense_beats must contain at least one complete "
+            "SuspenseBeat with an existing setup scene and a later existing "
+            "payoff scene, connected by a concrete planted clue and escalation. "
+            "Never return an empty suspense_beats array. "
+            "NARRATION LENGTH IS REQUIRED: write approximately 120-150 spoken "
+            "words per minute in EACH scene narration. This is at least 2 words "
+            "per second of scene duration (e.g. 90-112 words for 45 seconds; "
+            "120-150 words for 60 seconds). Use natural, performable Hindi, "
+            "varied sentences, dialogue and meaningful pauses; never pad with "
+            "repetition, filler, headings or stage directions. "
+            "Do not add markdown fences. "
             f"Target runtime: {target_minutes} minutes. Language: {language}. "
             f"Premise: {premise}\n\n"
             "Required keys: title, language, logline, synopsis, opening_hook, "
@@ -156,7 +202,9 @@ class OllamaStoryProvider:
                 content = result.get("response")
                 if not isinstance(content, str):
                     raise OllamaError("Ollama response field is missing")
-                return StoryPackage.model_validate_json(content)
+                package = StoryPackage.model_validate_json(content)
+                _validate_live_story_production_quality(package)
+                return package
             except OllamaError:
                 raise
             except (
