@@ -50,6 +50,9 @@ class PiperTTSProvider:
             raise ValueError("Speech text cannot exceed 5000 characters")
         if not self.model_path.is_file():
             raise TTSError(f"Piper voice model does not exist: {self.model_path}")
+        model_config = Path(f"{self.model_path}.json")
+        if not model_config.is_file():
+            raise TTSError(f"Piper voice config does not exist: {model_config}")
         executable = shutil.which(self.executable)
         if executable is None:
             raise TTSError(f"Piper executable not found on PATH: {self.executable}")
