@@ -459,3 +459,6 @@ For each phase:
 
 
 - 2026-12-20: Added timed Hindi SRT captions to social teaser rendering. Caption cues are generated only for the same approved pre-payoff scene timeline and burned into the 9:16 MP4 by FFmpeg; the UTF-8 SRT is also retained beside the export. Added a real FFmpeg/FFprobe playback integration test for a captioned portrait MP4 and a spoiler-exclusion/timing unit test. This does not generate TTS audio, music, a dedicated campaign end card or per-platform variants. CI and WSL output playback are still required before marking this step verified.
+
+
+- 2026-12-20: Started Phase 5 with a local Piper TTS adapter. It accepts an explicitly configured local ONNX voice and its matching JSON config, writes WAV narration through a no-shell subprocess call, bounds text input, validates RIFF output and never downloads models. Added mocked tests for missing assets, invalid input, command invocation and process errors. No voice model has been selected or installed, and no Hindi pronunciation/voice quality, CUDA inference, timing or commercial license has been verified. Phase 5 remains IN PROGRESS.
