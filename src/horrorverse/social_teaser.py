@@ -137,10 +137,12 @@ def write_social_teaser_captions(
     else:
         eligible = scene_rows[:-1]
 
+    story_scenes = {scene.scene_number: scene for scene in story.scenes}
     cues = []
     elapsed = 0.0
     for scene, rendered in zip(eligible, timeline, strict=False):
-        text = scene.narration.strip()
+        story_scene = story_scenes.get(scene.sequence_number)
+        text = story_scene.narration.strip() if story_scene is not None else ""
         if text:
             cues.append(
                 SubtitleCue(
