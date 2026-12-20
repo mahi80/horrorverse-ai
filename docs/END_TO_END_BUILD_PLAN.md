@@ -415,6 +415,59 @@ For each phase:
 
 ---
 
+## Owner-priority WSL environment baseline and execution handoff — 2026-12-20 20:56
+
+**Treat this as the current verification-bot baseline. Do not spend time rediscovering the already-verified environment.** Source: read-only audit from the verification bot on MAHI/kavyansh, 2026-12-20 20:56. Baseline main: `ae8162e`; at that SHA, `ruff check .` was clean and `pytest` reported 118 passed, 1 pre-existing Starlette/httpx deprecation warning. This is a historical baseline; always fetch/rebase onto the current upstream before editing and run the checks again.
+
+### Environment already verified on kavyansh
+
+- Ubuntu 24.04.1 LTS, Python 3.12.3, project `.venv`.
+- NVIDIA RTX 4080 Laptop GPU, 12282 MiB VRAM, driver 617.42.
+- FFmpeg and FFprobe 6.1.1.
+- PostgreSQL 16 is active and accepting connections.
+- API is running on `127.0.0.1:8000`, returns HTTP 200; `/api/v1/capabilities` reports all pipelines adapter-ready.
+
+### Known blockers — do not re-probe from scratch
+
+1. **Ollama:** binary exists at `/usr/local/bin/ollama`; approximately 20 GB of model data is cached under `~/.ollama/models`. Service is inactive and port 11434 is unreachable. First inspect cached models with `ollama list`; then start the existing service (or `ollama serve`) and verify `/api/tags`/health. Do not pull models unless the cache is insufficient and the owner approves.
+2. **ComfyUI:** no checkout was found under `/home/mahi` or `/opt`; port 8188 is closed. Installation/configuration is required. Wire the local workflow and checkpoint paths into local configuration. Do not download a checkpoint without owner approval.
+3. **Piper:** not on PATH, no `piper-tts` in `.venv`, and no voice model files were found. Installation plus a Hindi-capable voice model and local `PIPER_MODEL_PATH` are required. Confirm voice/model licensing before use.
+4. **Local configuration:** `.env` currently sets only `DATABASE_URL`; `OLLAMA_*`, `COMFYUI_*`, `PIPER_*`, `OUTPUT_DIR` and related optional settings are not configured. Configure locally; never commit `.env` or secrets.
+
+### Strict product-owner priority — do not jump ahead
+
+1. Make the existing application reliably run on WSL using the already-verified Python/.venv, PostgreSQL and FFmpeg; start and verify Ollama first.
+2. Complete story → screenplay → characters → storyboard workflow.
+3. Prove real local Hindi image and voice inference (not mocks).
+4. Produce one complete rendered horror episode.
+5. Produce the vertical social teaser.
+6. Only after the core production pipeline is proven, implement publishing integrations.
+
+Do not spend time on YouTube/Meta publishing or OAuth while the core episode workflow remains unverified.
+
+### Required execution for this handoff
+
+- Start with `git fetch origin && git pull --rebase origin main`; check the current SHA and preserve upstream changes. Before every push, repeat fetch/rebase, `ruff check .`, and `pytest`. If upstream advances, rebase and rerun checks; never force-push or overwrite upstream files.
+- Fix/start what can be fixed safely, beginning with Ollama. For ComfyUI and Piper, document exact install/configuration commands and proceed only where a suitable local checkpoint/voice and licensing are available. Do not download large models or weights without approval.
+- Keep API bound to `127.0.0.1`.
+- Do not commit `.env`, credentials, logs, DB dumps, model weights, generated media or other local runtime artifacts.
+- Review media integration tests before changing them. Preserve the FFmpegRenderer soundtrack input-ordering fix and the `stream_disposition=default` ffprobe assertion in `tests/test_media_playback.py`. Do not revert the test-compatibility fixes `d06c7d0` (both story-approval phrasings) or `ae8162e` (import sort).
+- Update the phase status table and changelog in this document for every increment. Phase 0 and Phase 1 are VERIFIED per the kavyansh acceptance evidence; Phases 2–9 remain NOT STARTED/IN PROGRESS as applicable. CI/unit tests alone never justify VERIFIED.
+- The verification bot on MAHI/kavyansh will rerun the same probes to confirm claims. Coordinate by pushing small, testable increments and reporting exact commit SHAs.
+
+### Milestone completion report — mandatory evidence
+
+For each milestone, include:
+1. Actual exported video path on WSL, if a render milestone has been completed.
+2. Actual `ruff check .` and full `pytest` output/count.
+3. FFprobe and playback evidence for rendered media.
+4. Exact Git commit SHA pushed to `main`.
+5. Explicit list of anything not executed, not verified, or blocked and why.
+
+Do not claim success for a component based on an adapter-ready capability flag, mocked tests, installation presence, or documentation alone. Demonstrate actual inference/rendering on kavyansh.
+
+---
+
 ## Immediate WSL validation handoff — 2026-12-20
 
 **Action requested from the WSL/parallel coding agent:** Pull and validate the latest `main` before further feature work. This handoff covers immutable story-revision and approval-gate hardening.
