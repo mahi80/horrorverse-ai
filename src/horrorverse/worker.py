@@ -71,7 +71,7 @@ class RenderJobWorker:
                     current.progress_percent = 100
                     current.finished_at = datetime.now(UTC)
                     finish_session.commit()
-        except Exception as exc:  # handler boundary: persist failure, not traceback/secrets
+        except Exception as exc:  # noqa: BLE001 - job handler boundary
             with self.session_factory() as failure_session:
                 current = failure_session.get(JobRecord, job_id)
                 if current is not None and current.state == "running":
