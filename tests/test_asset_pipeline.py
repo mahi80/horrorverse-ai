@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -10,7 +8,7 @@ from horrorverse.asset_pipeline import (
     import_comfyui_image,
     review_asset,
 )
-from horrorverse.models import AssetRecord, Base, ProjectRecord, SceneRecord
+from horrorverse.models import Base, ProjectRecord, SceneRecord
 
 
 @pytest.fixture()
