@@ -1,4 +1,5 @@
 from typing import Annotated
+from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Response, status
 from pydantic import ValidationError
@@ -35,10 +36,12 @@ from horrorverse.schemas import (
     SceneUpdate,
     SocialCampaignPreviewRequest,
     SocialTeaserRenderRequest,
+    SpeechPreviewRequest,
 )
 from horrorverse.social_campaign import build_social_campaign
 from horrorverse.social_teaser import render_social_teaser, write_social_teaser_captions
 from horrorverse.story import StoryPackage
+from horrorverse.tts import PiperTTSProvider, TTSError
 
 app = FastAPI(title=settings.app_name, version="0.2.0")
 
@@ -426,4 +429,29 @@ def render_project_social_teaser(
         "duration_seconds": result.duration_seconds,
         "width": result.width,
         "height": result.height,
+    }
+
+
+@app.post("/api/v1/voice/preview")
+def preview_local_voice(payload: SpeechPreviewRequest):
+    """Synthesize one local voice preview when a Piper voice is configured."""
+    if settings.piper_model_path is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Configure PIPER_MODEL_PATH and install Piper with a local voice model",
+        )
+    output_path = (
+        settings.output_dir / "previews" / f"voice-preview-{uuid4().hex}.wav"
+    )
+    try:
+        result = PiperTTSProvider(
+            settings.piper_model_path,
+            executable=settings.piper_executable,
+        ).synthesize(payload.text, output_path)
+    except TTSError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {
+        "status": "generated",
+        "output_path": result.output_path.as_posix(),
+        "character_count": result.character_count,
     }
