@@ -1,0 +1,84 @@
+"""Real FFmpeg/FFprobe playback-container integration tests."""
+import json
+import shutil
+import subprocess
+
+import pytest
+
+from horrorverse.ffmpeg import FFmpegRenderer, RenderScene
+from horrorverse.multilingual import SubtitleCue, mux_bilingual_mp4, write_srt
+
+pytestmark = pytest.mark.skipif(
+    not shutil.which("ffmpeg") or not shutil.which("ffprobe"),
+    reason="FFmpeg and FFprobe are required for media integration tests",
+)
+
+
+def _run(*args):
+    subprocess.run(args, check=True, capture_output=True, text=True)
+
+
+def _probe(path):
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries",
+         "format=duration:stream=codec_type,width,height:stream_tags=language,title",
+         "-of", "json", str(path)],
+        check=True, capture_output=True, text=True,
+    )
+    return json.loads(result.stdout)
+
+
+def _make_fixture_media(tmp_path):
+    image = tmp_path / "scene.png"
+    _run("ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+         "-f", "lavfi", "-i", "color=c=0x202040:s=320x240:d=1",
+         "-frames:v", "1", str(image))
+    hindi_audio = tmp_path / "hindi.wav"
+    english_audio = tmp_path / "english.wav"
+    for path, frequency in ((hindi_audio, "440"), (english_audio, "660")):
+        _run("ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+             "-f", "lavfi", "-i", f"sine=frequency={frequency}:duration=1",
+             "-c:a", "pcm_s16le", str(path))
+    return image, hindi_audio, english_audio
+
+
+def test_ffmpeg_renderer_creates_playable_mp4_with_soundtrack(tmp_path):
+    image, hindi_audio, _ = _make_fixture_media(tmp_path)
+    output = tmp_path / "episode.mp4"
+    result = FFmpegRenderer().render(
+        [RenderScene(image, 1.0)], output, width=320, height=240,
+        fps=12, soundtrack=hindi_audio, crf=30,
+    )
+    streams = _probe(output)["streams"]
+    assert result.output_path == output.resolve()
+    assert (result.width, result.height) == (320, 240)
+    assert 0.8 <= result.duration_seconds <= 1.3
+    assert any(stream["codec_type"] == "video" for stream in streams)
+    assert any(stream["codec_type"] == "audio" for stream in streams)
+
+
+def test_bilingual_mp4_contains_two_audio_and_two_subtitle_tracks(tmp_path):
+    image, hindi_audio, english_audio = _make_fixture_media(tmp_path)
+    base_video = tmp_path / "base.mp4"
+    FFmpegRenderer().render(
+        [RenderScene(image, 1.0)], base_video, width=320, height=240,
+        fps=12, crf=30,
+    )
+    hindi_srt = write_srt(
+        [SubtitleCue(0, 0.9, "दरवाज़ा अपने आप खुल गया।")], tmp_path / "hindi.srt"
+    )
+    english_srt = write_srt(
+        [SubtitleCue(0, 0.9, "The door opened by itself.")], tmp_path / "english.srt"
+    )
+    output = mux_bilingual_mp4(
+        base_video, hindi_audio, english_audio, hindi_srt, english_srt,
+        tmp_path / "bilingual.mp4",
+    )
+    streams = _probe(output)["streams"]
+    audio = [stream for stream in streams if stream["codec_type"] == "audio"]
+    subtitles = [stream for stream in streams if stream["codec_type"] == "subtitle"]
+    assert len(audio) == 2
+    assert len(subtitles) == 2
+    assert [s.get("tags", {}).get("language") for s in audio] == ["hin", "eng"]
+    assert [s.get("tags", {}).get("language") for s in subtitles] == ["hin", "eng"]
+    assert audio[0].get("disposition", {}).get("default", 0) == 1
