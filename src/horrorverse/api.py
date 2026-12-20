@@ -49,6 +49,7 @@ from horrorverse.schemas import (
 from horrorverse.social_campaign import build_social_campaign
 from horrorverse.social_teaser import render_social_teaser, write_social_teaser_captions
 from horrorverse.story import StoryPackage
+from horrorverse.story_store import get_project_story_package
 from horrorverse.tts import PiperTTSProvider, TTSError
 
 app = FastAPI(title=settings.app_name, version="0.2.0")
@@ -477,6 +478,24 @@ def render_project_social_teaser(
         "duration_seconds": result.duration_seconds,
         "width": result.width,
         "height": result.height,
+    }
+
+
+@app.get("/api/v1/projects/{project_id}/story-package")
+def get_project_story(project_id: int, db: DbSession):
+    _require_project(db, project_id)
+    try:
+        stored = get_project_story_package(
+            db, project_id=project_id, asset_root=settings.output_dir
+        )
+    except AssetPipelineError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if stored is None:
+        raise HTTPException(status_code=404, detail="Story package not found")
+    story, asset = stored
+    return {
+        "story_package": story.model_dump(mode="json"),
+        "review_status": asset.metadata_json.get("review_status", "pending"),
     }
 
 
