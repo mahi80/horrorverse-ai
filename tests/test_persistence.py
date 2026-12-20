@@ -540,6 +540,7 @@ def test_project_export_route_serves_only_known_local_files(client, tmp_path, mo
 
 def test_story_generation_supports_relative_output_directory(client, tmp_path, monkeypatch):
     from test_story import _valid_package
+
     from horrorverse.api import settings
 
     monkeypatch.chdir(tmp_path)
