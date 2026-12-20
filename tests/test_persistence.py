@@ -283,3 +283,48 @@ def test_comfyui_asset_import_review_and_timeline_api(client, tmp_path, monkeypa
         f"/api/v1/projects/{project_id}/assets/999/review",
         json={"approved": True, "reviewer": "Director"},
     ).status_code == 404
+
+
+
+def test_project_narration_is_persisted_pending_review(client, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    from test_story import _valid_package
+
+    project = client.post(
+        "/api/v1/projects",
+        json={
+            "title": "Narrated episode",
+            "premise": "A night guard hears a train arriving at a closed station.",
+        },
+    ).json()
+    model = tmp_path / "hi_IN-voice.onnx"
+    model.write_bytes(b"model")
+    output_root = tmp_path / "outputs"
+    monkeypatch.setattr("horrorverse.api.settings.piper_model_path", model)
+    monkeypatch.setattr("horrorverse.api.settings.output_dir", output_root)
+    staged = tmp_path / "staged" / "narration.m4a"
+    staged.parent.mkdir(parents=True)
+    staged.write_bytes(b"narration-audio")
+
+    fake_result = SimpleNamespace(
+        output_path=staged,
+        scene_audio_paths=(),
+        total_duration_seconds=60.0,
+    )
+    with patch("horrorverse.api.render_story_narration", return_value=fake_result):
+        response = client.post(
+            f"/api/v1/projects/{project['id']}/voice/render-narration",
+            json={"story_package": _valid_package()},
+        )
+    assert response.status_code == 201
+    asset = response.json()
+    assert asset["asset_type"] == "narration_track"
+    assert asset["metadata_json"]["review_status"] == "pending"
+    review = client.patch(
+        f"/api/v1/projects/{project['id']}/assets/{asset['id']}/review",
+        json={"approved": True, "reviewer": "Director"},
+    )
+    assert review.status_code == 200
+    assert review.json()["metadata_json"]["review_status"] == "approved"
