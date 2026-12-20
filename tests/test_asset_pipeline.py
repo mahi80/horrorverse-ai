@@ -175,7 +175,7 @@ def test_story_package_approval_gates_visual_asset_import(asset_db):
     )
     session.add(story_asset)
     session.commit()
-    with pytest.raises(AssetPipelineError, match="Latest story package must be approved"):
+    with pytest.raises(AssetPipelineError, match="(?i)latest story package must be approved"):
         _import(session, project_id, scene_id, root / "managed", output)
     review_asset(session, story_asset, approved=True, reviewer="Director")
     imported = _import(session, project_id, scene_id, root / "managed", output)
@@ -204,7 +204,7 @@ def test_newest_story_package_must_be_approved_even_if_older_package_was_approve
     session.add_all([older, newer])
     session.commit()
 
-    with pytest.raises(AssetPipelineError, match="Latest story package must be approved"):
+    with pytest.raises(AssetPipelineError, match="(?i)latest story package must be approved"):
         from horrorverse.asset_pipeline import ensure_story_approved
 
         ensure_story_approved(session, project_id)
