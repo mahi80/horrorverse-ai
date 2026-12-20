@@ -404,7 +404,7 @@ For each phase:
 |---|---|---|
 | 0 | Ubuntu workstation verification | VERIFIED — checks re-run on kavyansh Ubuntu WSL 2026-12-20; see changelog |
 | 1 | PostgreSQL schema, migrations, persistent CRUD | VERIFIED — repository layer, migration test and live PostgreSQL CRUD/restart checks passed on kavyansh 2026-12-20; see changelog |
-| 2 | Local AI runtime and model validation | IN PROGRESS — read-only local-runtime diagnostics now report Ollama cached-model/service readiness, ComfyUI/workflow readiness, Piper voice/executable readiness and FFmpeg/FFprobe availability; real kavyansh service startup and Hindi inference remain pending |
+| 2 | Local AI runtime and model validation | IN PROGRESS — Ollama live Hindi story generation and byte-for-byte persisted reload verified on kavyansh with cached `qwen2.5:14b`; ComfyUI, Piper and reboot-persistent Ollama service setup remain blocked |
 | 3 | Story and screenplay engine | IN PROGRESS — structured stories now include realism bibles and validated suspense questions/clue/payoff maps; editorial UI, persisted story versions and local-model quality evaluation remain |
 | 4 | Storyboard and image generation | IN PROGRESS — ComfyUI import, immutable asset versions, reviewer approval and approved scene timeline implemented; gallery UI and end-to-end GPU validation remain |
 | 5 | Voice and sound | NOT STARTED |
@@ -523,6 +523,22 @@ Report the exact checked-out SHA, Ruff result, full pytest count, targeted test 
 
 **Follow-up fix:** Story package generation now resolves `settings.output_dir` to an absolute root before composing the project path and deriving the managed relative path. This avoids `Path.relative_to()` failure when the configured output directory is the default relative value (`outputs`). Added an API regression test that generates and reloads a story using a relative output directory.
 ## 15. Changelog
+## Kavyansh live Ollama verification — 2026-12-20 21:19
+
+**Verified on kavyansh at commit `95c0ab7` (`95c0ab7c9cc7865699342a1860186e28e6ae91b8`):**
+
+- `ruff check .`: All checks passed.
+- `pytest`: 120 passed, 1 warning.
+- Ollama was not systemd-managed (`systemctl is-active ollama` returned `inactive`). It was started successfully as a user process with `nohup /usr/local/bin/ollama serve`; local API `:11434` returned HTTP 200.
+- Cached models reported by `ollama list`: `nomic-embed-text:latest`, `qwen2.5:7b`, `qwen2.5:14b`, `mistral:latest`. No model downloads were performed.
+- API restarted on `127.0.0.1:8000`; `/health` returned 200. `OLLAMA_MODEL=qwen2.5:14b` was supplied only in the process environment, not committed to `.env`.
+- `/api/v1/diagnostics/local-runtime`: Ollama `ready`, configured model available; ComfyUI `offline` and workflow not configured; Piper `not_configured`; FFmpeg and FFprobe available; API bind host remained `127.0.0.1`.
+- Fixed Ollama structured generation: use Ollama `format: "json"`, include the Pydantic schema and required-key guidance in the prompt, and retry up to three times for JSON/Pydantic validation failures with bounded validation feedback. This avoids Ollama's grammar parser failure on the full Pydantic schema passed as `format`.
+- Live Hindi generation: `POST /api/v1/projects/9/generate-story` with language `hi` and target duration 3 minutes returned HTTP 200 in 117.7 seconds using `qwen2.5:14b`. Generated package title: `छिद्र`; 1 character, 4 scenes, 210 seconds total, and Devanagari narration in every scene.
+- Persistence: story-package, scenes and characters endpoints returned 200 before and after API restart. Reloaded JSON was byte-for-byte equivalent to the generated package; review status remained pending. Stored package: `outputs/projects/9/story/story-package-b09d26a182514d37bcddfd6fa119de68.json`.
+
+**Remaining Phase 2 blockers:** ComfyUI is not installed/configured (port 8188 offline); Piper executable and Hindi voice model are absent; Ollama currently runs as a user-launched process and has no reboot-persistent service/start mechanism. The process-level `OLLAMA_MODEL` override must remain separate from the committed environment: putting it in `.env` currently conflicts with a persistence test expecting the default `llama3.1:8b`. No image or voice inference has been verified. Therefore Phase 2 remains **IN PROGRESS**, not VERIFIED. This live report verifies Ollama story generation and persistence only; it does not verify the complete local AI runtime.
+
 - 2026-12-20: Added `GET /api/v1/diagnostics/local-runtime`, a read-only readiness endpoint for Ollama (reachable/cached model tags), ComfyUI (health/workflow file), Piper (executable/voice files), and FFmpeg/FFprobe. It does not download models, invoke inference, write files, or expose configured filesystem paths. Added API tests for ready and missing/offline states and documented the endpoint. Phase 2 is IN PROGRESS only; real Ollama startup and Hindi generation still require kavyansh verification. No WSL execution is claimed for this increment.
 - 2026-12-20: Added the verification bot's read-only kavyansh environment baseline and strict owner-priority sequence. Clarified that Phase 8 publishing work is deferred until the core episode/teaser pipeline is verified. Added a no-download Ollama recovery runbook: inspect cached models, start the existing service, verify the local API, then prove actual Hindi story generation and persistence.
 
