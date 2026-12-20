@@ -260,9 +260,7 @@ def test_comfyui_asset_import_review_and_timeline_api(client, tmp_path, monkeypa
     assert timeline.json()[0]["duration_seconds"] == 15
     assert Path(timeline.json()[0]["media_path"]).is_file()
 
-    from horrorverse.ffmpeg import RenderResult
-
-    rendered_path = managed_output / "projects" / str(project_id) / "exports" / "episode-master.mp4"
+    from horrorverse.ffmpeg import FFmpegRenderer, RenderResult
 
     def fake_render(self, scenes, output_path, **kwargs):
         assert len(scenes) == 1
@@ -271,7 +269,7 @@ def test_comfyui_asset_import_review_and_timeline_api(client, tmp_path, monkeypa
         assert kwargs["width"] == 1280
         return RenderResult(output_path, 15.0, 1280, 720)
 
-    monkeypatch.setattr("horrorverse.api.FFmpegRenderer.render", fake_render)
+    monkeypatch.setattr(FFmpegRenderer, "render", fake_render)
     rendered = client.post(
         f"/api/v1/projects/{project_id}/render-approved",
         json={"width": 1280, "height": 720, "fit_mode": "cover"},
@@ -280,7 +278,7 @@ def test_comfyui_asset_import_review_and_timeline_api(client, tmp_path, monkeypa
     assert rendered.json()["status"] == "rendered"
     assert rendered.json()["duration_seconds"] == 15.0
 
-    assert client.get(f"/api/v1/projects/999/assets").status_code == 404
+    assert client.get("/api/v1/projects/999/assets").status_code == 404
     assert client.patch(
         f"/api/v1/projects/{project_id}/assets/999/review",
         json={"approved": True, "reviewer": "Director"},

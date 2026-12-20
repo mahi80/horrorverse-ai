@@ -317,7 +317,6 @@ def get_approved_render_timeline(project_id: int, db: DbSession):
         }
         for index, scene in enumerate(scenes, start=1)
     ]
-\n
 
 @app.post("/api/v1/projects/{project_id}/render-approved")
 def render_approved_project(
@@ -358,4 +357,3 @@ def render_approved_project(
         "width": result.width,
         "height": result.height,
     }
-\n

@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 
 from horrorverse.models import AssetRecord, SceneRecord
 
-
 ALLOWED_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 MAX_IMAGE_BYTES = 50 * 1024 * 1024
 
