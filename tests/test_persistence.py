@@ -205,3 +205,61 @@ def test_render_job_rejects_invalid_progress(client):
         json={"state": "running", "progress_percent": 120},
     )
     assert invalid.status_code == 422
+
+
+
+def test_comfyui_asset_import_review_and_timeline_api(client, tmp_path, monkeypatch):
+    from horrorverse.api import settings
+
+    comfy_output = tmp_path / "comfy-output"
+    managed_output = tmp_path / "managed-output"
+    (comfy_output / "horrorverse").mkdir(parents=True)
+    (comfy_output / "horrorverse" / "frame.png").write_bytes(b"test-image")
+    monkeypatch.setattr(settings, "comfyui_output_dir", comfy_output)
+    monkeypatch.setattr(settings, "output_dir", managed_output)
+
+    project = client.post(
+        "/api/v1/projects",
+        json={
+            "title": "Fear Asset API",
+            "premise": "A night watchman sees a figure in an empty corridor.",
+        },
+    ).json()
+    project_id = project["id"]
+    scene = client.post(
+        f"/api/v1/projects/{project_id}/scenes",
+        json={"sequence_number": 1, "duration_seconds": 15},
+    ).json()
+    scene_id = scene["id"]
+
+    imported = client.post(
+        f"/api/v1/projects/{project_id}/assets/import-comfyui",
+        json={
+            "scene_id": scene_id,
+            "filename": "frame.png",
+            "subfolder": "horrorverse",
+            "source_type": "output",
+            "prompt_id": "queue-123",
+            "generation_metadata": {"seed": 42},
+        },
+    )
+    assert imported.status_code == 201
+    asset = imported.json()
+    assert asset["metadata_json"]["review_status"] == "pending"
+    assert client.get(f"/api/v1/projects/{project_id}/render-timeline").status_code == 409
+
+    reviewed = client.patch(
+        f"/api/v1/projects/{project_id}/assets/{asset['id']}/review",
+        json={"approved": True, "reviewer": "Director", "notes": "Looks consistent."},
+    )
+    assert reviewed.status_code == 200
+    timeline = client.get(f"/api/v1/projects/{project_id}/render-timeline")
+    assert timeline.status_code == 200
+    assert timeline.json()[0]["duration_seconds"] == 15
+    assert Path(timeline.json()[0]["media_path"]).is_file()
+
+    assert client.get(f"/api/v1/projects/999/assets").status_code == 404
+    assert client.patch(
+        f"/api/v1/projects/{project_id}/assets/999/review",
+        json={"approved": True, "reviewer": "Director"},
+    ).status_code == 404
