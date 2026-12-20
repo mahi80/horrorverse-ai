@@ -573,18 +573,12 @@ def test_story_generation_supports_relative_output_directory(client, tmp_path, m
     )
     assert generated.status_code == 200, generated.text
 
-    from horrorverse.database import get_db
-    from horrorverse.models import AssetRecord
-
-    override = app.dependency_overrides[get_db]
-    session = next(override())
-    try:
-        asset = session.query(AssetRecord).filter_by(
-            project_id=project["id"], asset_type="story_package"
-        ).one()
-        stored = Path("relative-outputs") / asset.relative_path
-        assert stored.is_file()
-        assert stored.read_text(encoding="utf-8").startswith("{")
-        assert Path(asset.relative_path).name.startswith("story-package-")
-    finally:
-        session.close()
+    restored = client.get(f"/api/v1/projects/{project['id']}/story-package")
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["story_package"]["title"] == "The Last Train"
+    assets = client.get(f"/api/v1/projects/{project['id']}/assets").json()
+    story_asset = next(item for item in assets if item["asset_type"] == "story_package")
+    stored = Path("relative-outputs") / story_asset["relative_path"]
+    assert stored.is_file()
+    assert stored.read_text(encoding="utf-8").startswith("{")
+    assert Path(story_asset["relative_path"]).name.startswith("story-package-")
