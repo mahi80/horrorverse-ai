@@ -334,6 +334,12 @@ def test_project_narration_is_persisted_pending_review(client, tmp_path, monkeyp
     asset = response.json()
     assert asset["asset_type"] == "narration_track"
     assert asset["metadata_json"]["review_status"] == "pending"
+    media = client.get(
+        f"/api/v1/projects/{project['id']}/assets/{asset['id']}/media"
+    )
+    assert media.status_code == 200
+    assert media.headers["content-type"] == "audio/mp4"
+    assert media.content == b"narration-audio"
     review = client.patch(
         f"/api/v1/projects/{project['id']}/assets/{asset['id']}/review",
         json={"approved": True, "reviewer": "Director"},
