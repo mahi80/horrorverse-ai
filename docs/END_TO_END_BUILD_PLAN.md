@@ -465,3 +465,6 @@ For each phase:
 
 
 - 2026-12-20: Exposed the local Piper adapter through `POST /api/v1/voice/preview`. The endpoint requires explicit local `PIPER_MODEL_PATH` configuration and returns a local WAV path; it fails closed with 503 when no voice is configured. Added `.env.example` keys and API tests for unconfigured/configured states. This is a one-segment preview only: it does not yet persist scene narration assets, provide voice selection UI, batch-synthesize dialogue, or mix narration into episode/teaser timelines.
+
+
+- 2026-12-20: Added scene-by-scene narration assembly in Phase 5. `render_story_narration` synthesizes each structured scene narration to its own WAV, probes actual duration, places it at the scene's timeline offset, rejects speech that exceeds the allocated scene duration (rather than cutting it), and mixes a full-length narration track with the existing FFmpeg audio mixer. Exposed through `POST /api/v1/voice/render-story`; added service and API tests. This remains unverified with a real Piper voice because no local voice/model is configured. Character dialogue casting, scene-specific voice profiles, soundtrack/effects selection and final episode mux are outstanding.
