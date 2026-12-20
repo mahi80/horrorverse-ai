@@ -15,6 +15,7 @@ from horrorverse.asset_pipeline import (
     ensure_story_approved,
     import_comfyui_image,
     review_asset,
+    _safe_child,
 )
 from horrorverse.comfyui import ComfyUIClient, ComfyUIError
 from horrorverse.config import settings
@@ -441,6 +442,46 @@ def import_finished_fear_visual(
 def list_project_assets(project_id: int, db: DbSession):
     _require_project(db, project_id)
     return repository.list_project_assets(db, project_id)
+
+
+@app.get("/api/v1/projects/{project_id}/assets/{asset_id}/media")
+def get_project_asset_media(
+    project_id: int, asset_id: int, db: DbSession
+):
+    """Serve a project-scoped asset for in-browser human review."""
+    _require_project(db, project_id)
+    asset = repository.get_project_asset(db, project_id, asset_id)
+    if asset is None or asset.asset_type not in {
+        "fear_frame", "narration_track", "story_package"
+    }:
+        raise HTTPException(status_code=404, detail="Asset media not found")
+    try:
+        media_path = _safe_child(settings.output_dir, asset.relative_path)
+    except AssetPipelineError as exc:
+        raise HTTPException(status_code=404, detail="Asset media not found") from exc
+    if not media_path.is_file():
+        raise HTTPException(status_code=404, detail="Asset media not found")
+    digest = hashlib.sha256(media_path.read_bytes()).hexdigest()
+    if digest != asset.checksum:
+        raise HTTPException(status_code=409, detail="Asset checksum mismatch")
+    media_types = {
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".webp": "image/webp",
+        ".wav": "audio/wav",
+        ".mp3": "audio/mpeg",
+        ".m4a": "audio/mp4",
+        ".json": "application/json",
+    }
+    media_type = media_types.get(media_path.suffix.lower())
+    if media_type is None:
+        raise HTTPException(status_code=415, detail="Unsupported asset media type")
+    return FileResponse(
+        media_path,
+        media_type=media_type,
+        headers={"Content-Disposition": f'inline; filename="{media_path.name}"'},
+    )
 
 
 @app.patch(
