@@ -666,3 +666,14 @@ The first teaser attempt returned HTTP 409 because fewer than two approved pre-p
 
 The kavyansh teaser remains unverified until the owner pulls the fix, regenerates the story, generates and approves eligible scene stills, renders the teaser, and checks FFprobe, captions, frames and playback. Do not claim WSL tests or a successful teaser from the code push alone.
 
+
+
+### English teaser-caption preference — 2026-12-20
+
+**Content-language decision:** The target audience is primarily Hindi-speaking, but on-screen subtitle captions should be in English (Latin script), not Devanagari. Keep the story and spoken Piper narration in Hindi; do not change the story language to English just to obtain English captions.
+
+- The vertical teaser caption path now translates the selected pre-payoff Hindi narration lines into concise English through the configured local Ollama model.
+- Caption output uses the `.en.srt` suffix and an English end card ("Watch the full story on YouTube"). It continues to consume the same approved, checksum-verified teaser timeline used by rendering, so captions do not reveal excluded payoff scenes.
+- Translation output is validated for one non-empty caption per source line and rejects Devanagari text. If Ollama translation fails, teaser rendering fails with a service error instead of silently falling back to Hindi-script captions.
+- Added tests for English translation, Devanagari rejection, English CTA and existing teaser timing/spoiler behavior. The WSL operator must still pull the change and validate generated English phrasing in the rendered 9:16 teaser. This code change is not evidence of a successful WSL teaser render.
+
