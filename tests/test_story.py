@@ -1,0 +1,72 @@
+import json
+from unittest.mock import patch
+
+import pytest
+
+from horrorverse.ollama import OllamaError, OllamaStoryProvider
+from horrorverse.story import StoryPackage
+
+
+def _valid_package():
+    return {
+        "title": "The Last Train",
+        "language": "hi",
+        "logline": "एक बंद स्टेशन पर रात का पहरेदार एक ऐसी ट्रेन सुनता है जो मौजूद नहीं है।",
+        "synopsis": "एक सुनसान स्टेशन पर पहरेदार को हर रात ट्रेन की आवाज़ सुनाई देती है। वह जांच करता है और पुराने रिकॉर्ड में अपना ही नाम पाता है।",
+        "opening_hook": "घड़ी रात के बारह बजाती है, जबकि स्टेशन की बिजली बंद है।",
+        "climax": "पहरेदार ट्रेन के डिब्बे में अपने भविष्य का दृश्य देखता है।",
+        "ending": "सुबह स्टेशन खाली है, लेकिन लॉगबुक में अगली रात की ड्यूटी दर्ज है।",
+        "characters": [{
+            "name": "Ravi", "role": "guard", "description": "एक सतर्क रात का पहरेदार।",
+            "visual_traits": ["नीली वर्दी", "थकी आंखें"],
+        }],
+        "scenes": [{
+            "scene_number": 1, "heading": "EXT. STATION - NIGHT",
+            "purpose": "रहस्य का परिचय", "narration": "स्टेशन पर हवा अचानक थम जाती है।",
+            "dialogue": [], "visual_prompt": "एक खाली भारतीय रेलवे स्टेशन, सिनेमाई डरावना वातावरण।",
+            "duration_seconds": 60, "sound_notes": "दूर से आती ट्रेन की सीटी",
+            "characters": ["Ravi"],
+        }],
+    }
+
+
+def test_story_package_validates_sequential_scenes_and_character_references():
+    package = StoryPackage.model_validate(_valid_package())
+    assert package.scenes[0].scene_number == 1
+    assert package.language == "hi"
+
+
+def test_story_package_rejects_unknown_character_reference():
+    payload = _valid_package()
+    payload["scenes"][0]["characters"] = ["Unknown"]
+    with pytest.raises(ValueError, match="unknown characters"):
+        StoryPackage.model_validate(payload)
+
+
+def test_ollama_generates_structured_hindi_story_package():
+    response = {"response": json.dumps(_valid_package(), ensure_ascii=False)}
+    provider = OllamaStoryProvider(model="test-model")
+    with patch("horrorverse.ollama.urlopen", return_value=type(
+        "Response", (), {
+            "__enter__": lambda self: self,
+            "__exit__": lambda self, *args: None,
+            "read": lambda self: json.dumps(response, ensure_ascii=False).encode("utf-8"),
+        }
+    )()):
+        package = provider.generate_story_package(
+            "A guard hears a train at a closed station.", 5, language="hi"
+        )
+    assert package.title == "The Last Train"
+    assert package.scenes[0].characters == ["Ravi"]
+
+
+def test_ollama_rejects_invalid_structured_json():
+    provider = OllamaStoryProvider(model="test-model")
+    with patch("horrorverse.ollama.urlopen", return_value=type(
+        "Response", (), {
+            "__enter__": lambda self: self,
+            "__exit__": lambda self, *args: None,
+            "read": lambda self: b'{"response":"not-json"}',
+        }
+    )()), pytest.raises(OllamaError, match="structured story"):
+        provider.generate_story_package("A valid premise.", 5)
