@@ -404,7 +404,7 @@ For each phase:
 |---|---|---|
 | 0 | Ubuntu workstation verification | VERIFIED — checks re-run on kavyansh Ubuntu WSL 2026-12-20; see changelog |
 | 1 | PostgreSQL schema, migrations, persistent CRUD | VERIFIED — repository layer, migration test and live PostgreSQL CRUD/restart checks passed on kavyansh 2026-12-20; see changelog |
-| 2 | Local AI runtime and model validation | NOT STARTED |
+| 2 | Local AI runtime and model validation | IN PROGRESS — read-only local-runtime diagnostics now report Ollama cached-model/service readiness, ComfyUI/workflow readiness, Piper voice/executable readiness and FFmpeg/FFprobe availability; real kavyansh service startup and Hindi inference remain pending |
 | 3 | Story and screenplay engine | IN PROGRESS — structured stories now include realism bibles and validated suspense questions/clue/payoff maps; editorial UI, persisted story versions and local-model quality evaluation remain |
 | 4 | Storyboard and image generation | IN PROGRESS — ComfyUI import, immutable asset versions, reviewer approval and approved scene timeline implemented; gallery UI and end-to-end GPU validation remain |
 | 5 | Voice and sound | NOT STARTED |
@@ -523,6 +523,7 @@ Report the exact checked-out SHA, Ruff result, full pytest count, targeted test 
 
 **Follow-up fix:** Story package generation now resolves `settings.output_dir` to an absolute root before composing the project path and deriving the managed relative path. This avoids `Path.relative_to()` failure when the configured output directory is the default relative value (`outputs`). Added an API regression test that generates and reloads a story using a relative output directory.
 ## 15. Changelog
+- 2026-12-20: Added `GET /api/v1/diagnostics/local-runtime`, a read-only readiness endpoint for Ollama (reachable/cached model tags), ComfyUI (health/workflow file), Piper (executable/voice files), and FFmpeg/FFprobe. It does not download models, invoke inference, write files, or expose configured filesystem paths. Added API tests for ready and missing/offline states and documented the endpoint. Phase 2 is IN PROGRESS only; real Ollama startup and Hindi generation still require kavyansh verification. No WSL execution is claimed for this increment.
 - 2026-12-20: Added the verification bot's read-only kavyansh environment baseline and strict owner-priority sequence. Clarified that Phase 8 publishing work is deferred until the core episode/teaser pipeline is verified. Added a no-download Ollama recovery runbook: inspect cached models, start the existing service, verify the local API, then prove actual Hindi story generation and persistence.
 
 - 2026-12-20: Initial end-to-end delivery plan created from the current repository and Ubuntu diagnostic baseline.
