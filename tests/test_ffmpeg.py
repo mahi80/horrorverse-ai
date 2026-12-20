@@ -146,3 +146,79 @@ def test_renderer_rejects_transition_longer_than_scene(tmp_path):
             tmp_path / "out.mp4",
             transition_seconds=1,
         )
+
+
+def test_renderer_ducks_soundtrack_around_fear_beat(tmp_path, monkeypatch):
+    from horrorverse.fear_engine import FearBeat, FearType, VisualCue
+
+    image = tmp_path / "scene.png"
+    soundtrack = tmp_path / "music.wav"
+    image.touch()
+    soundtrack.touch()
+    output = tmp_path / "fear.mp4"
+    renderer = FFmpegRenderer()
+    monkeypatch.setattr(renderer, "available", lambda: True)
+
+    def fake_run(command, **kwargs):
+        if command[0] == "ffmpeg":
+            output.write_bytes(b"mp4")
+            return type("Result", (), {"stdout": "", "stderr": ""})()
+        return type(
+            "Result", (), {
+                "stdout": '{"format":{"duration":"10.0"},"streams":[{"width":1280,"height":720}]}',
+                "stderr": "",
+            }
+        )()
+
+    beat = FearBeat(
+        scene_number=1,
+        offset_seconds=4,
+        fear_type=FearType.SUDDEN_REVEAL,
+        intensity=5,
+        setup="A character hears breathing behind the locked door.",
+        visual_event="A silhouette appears in the doorway.",
+        visual_cue=VisualCue.SHADOW_REVEAL,
+        audio_cue="cinematic_low_impact",
+        silence_before_seconds=1,
+        aftermath_seconds=2,
+    )
+    with patch("horrorverse.ffmpeg.subprocess.run", side_effect=fake_run) as run:
+        renderer.render(
+            [RenderScene(image, 10)],
+            output,
+            width=1280,
+            height=720,
+            soundtrack=soundtrack,
+            fear_beats=[beat],
+        )
+    graph = run.call_args_list[0].args[0][run.call_args_list[0].args[0].index("-filter_complex") + 1]
+    assert "volume=0.08:enable='between(t,3.000,6.800)'" in graph
+    assert "[aout]" in graph
+
+
+def test_renderer_rejects_fear_beat_outside_scene_timeline(tmp_path, monkeypatch):
+    from horrorverse.fear_engine import FearBeat, FearType
+
+    image = tmp_path / "scene.png"
+    soundtrack = tmp_path / "music.wav"
+    image.touch()
+    soundtrack.touch()
+    renderer = FFmpegRenderer()
+    monkeypatch.setattr(renderer, "available", lambda: True)
+    beat = FearBeat(
+        scene_number=1,
+        offset_seconds=9,
+        duration_seconds=2,
+        fear_type=FearType.SUDDEN_REVEAL,
+        intensity=5,
+        setup="A character hears breathing behind the locked door.",
+        visual_event="A silhouette appears in the doorway.",
+        audio_cue="cinematic_low_impact",
+    )
+    with pytest.raises(ValueError, match="exceeds scene"):
+        renderer.render(
+            [RenderScene(image, 10)],
+            tmp_path / "out.mp4",
+            soundtrack=soundtrack,
+            fear_beats=[beat],
+        )
