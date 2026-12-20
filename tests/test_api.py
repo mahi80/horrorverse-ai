@@ -68,3 +68,37 @@ def test_viewer_can_disable_sudden_reveals_and_enable_reduced_motion():
     assert response.json()["allow_sudden_reveals"] is False
     assert response.json()["maximum_audio_peak"] == 0.7
     assert response.json()["flash_effects"] is False
+
+
+
+def test_voice_preview_requires_explicit_local_model(monkeypatch):
+    monkeypatch.setattr("horrorverse.api.settings.piper_model_path", None)
+    response = client.post("/api/v1/voice/preview", json={"text": "नमस्ते"})
+    assert response.status_code == 503
+    assert "PIPER_MODEL_PATH" in response.json()["detail"]
+
+
+def test_voice_preview_uses_configured_local_piper(tmp_path, monkeypatch):
+    model = tmp_path / "hi_IN-voice.onnx"
+    model.write_bytes(b"model")
+    monkeypatch.setattr("horrorverse.api.settings.piper_model_path", model)
+    monkeypatch.setattr("horrorverse.api.settings.output_dir", tmp_path / "outputs")
+
+    class FakeSpeechResult:
+        output_path = tmp_path / "outputs" / "previews" / "voice.wav"
+        character_count = 6
+
+    class FakePiper:
+        def __init__(self, model_path, *, executable):
+            assert model_path == model
+            assert executable == "piper"
+
+        def synthesize(self, text, output_path):
+            assert text == "नमस्ते"
+            return FakeSpeechResult()
+
+    monkeypatch.setattr("horrorverse.api.PiperTTSProvider", FakePiper)
+    response = client.post("/api/v1/voice/preview", json={"text": "नमस्ते"})
+    assert response.status_code == 200
+    assert response.json()["status"] == "generated"
+    assert response.json()["character_count"] == 6
