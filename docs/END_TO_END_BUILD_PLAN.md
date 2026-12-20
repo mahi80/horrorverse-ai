@@ -483,3 +483,6 @@ For each phase:
 
 
 - 2026-12-20: Started Phase 7 with a local, dependency-free studio dashboard served at the FastAPI root URL. It supports project creation/selection, local Ollama Hindi story generation, scene management, asset review, narration generation, master/teaser rendering and campaign-copy preview. Added local story generation persistence: story package JSON, characters and scenes are saved; generated story packages begin pending review, and image import/final rendering now require story approval when a story package exists. Added environment configuration, package-data inclusion, tests and docs/LOCAL_STUDIO.md. This is an early workflow dashboard, not yet the full screenplay/storyboard/gallery/audio editor. CI and WSL browser acceptance remain pending.
+
+
+- 2026-12-20: Added a checksum-verified GET endpoint for retrieving the project's persisted StoryPackage and updated the dashboard to restore it when a project is reopened. This keeps the generated script available after browser refresh and fails closed if the JSON file is missing, corrupted or modified. Added persistence/API coverage.
