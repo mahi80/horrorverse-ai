@@ -53,7 +53,13 @@ def build_social_teaser_timeline(
 
     timeline: list[RenderScene] = []
     remaining = float(max_duration_seconds)
-    for scene in eligible:
+    # Reserve a small slot for each later eligible scene. Without this reserve,
+    # a long opening scene can consume the entire teaser budget and make a
+    # multi-scene teaser impossible. The 3-second floor preserves the existing
+    # short-scene [12, 3] behavior while guaranteeing two slots when possible.
+    minimum_scene_seconds = 3.0
+    for index, scene in enumerate(eligible):
+        scenes_after = len(eligible) - index - 1
         if remaining <= 0:
             break
         candidates = list(
@@ -88,7 +94,14 @@ def build_social_teaser_timeline(
             raise AssetPipelineError(
                 f"Approved asset checksum mismatch for scene {scene.sequence_number}"
             )
-        duration = min(float(scene.duration_seconds), remaining)
+        reserve = min(
+            minimum_scene_seconds * scenes_after,
+            max(0.0, remaining - minimum_scene_seconds),
+        )
+        available = max(0.0, remaining - reserve)
+        duration = min(float(scene.duration_seconds), available)
+        if duration <= 0:
+            break
         timeline.append(RenderScene(media_path, duration))
         remaining -= duration
 
