@@ -649,15 +649,13 @@ def render_approved_project(
         "duration_seconds": result.duration_seconds,
         "width": result.width,
         "height": result.height,
-        "caption_language": "en",
-        "subtitle_path": subtitle_path.as_posix(),
     }
 
 @app.get("/api/v1/projects/{project_id}/exports/{filename}")
 def get_project_export(project_id: int, filename: str, db: DbSession):
     """Serve only known project export filenames from the local export directory."""
     _require_project(db, project_id)
-    allowed = {"episode-master.mp4", "social-teaser.mp4", "social-teaser.hi.srt"}
+    allowed = {"episode-master.mp4", "social-teaser.mp4", "social-teaser.en.srt"}
     if filename not in allowed or Path(filename).name != filename:
         raise HTTPException(status_code=404, detail="Export not found")
     export_root = (
@@ -744,6 +742,8 @@ def render_project_social_teaser(
         "duration_seconds": result.duration_seconds,
         "width": result.width,
         "height": result.height,
+        "caption_language": "en",
+        "subtitle_path": subtitle_path.as_posix(),
     }
 
 
