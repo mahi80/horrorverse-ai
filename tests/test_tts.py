@@ -1,4 +1,4 @@
-from pathlib import Path
+import subprocess
 from unittest.mock import patch
 
 import pytest
@@ -48,8 +48,6 @@ def test_piper_wraps_process_failure(tmp_path, monkeypatch):
     model.write_bytes(b"model-placeholder")
     provider = PiperTTSProvider(model)
     monkeypatch.setattr("horrorverse.tts.shutil.which", lambda _: "/usr/bin/piper")
-    import subprocess
-
     with (
         patch(
             "horrorverse.tts.subprocess.run",
