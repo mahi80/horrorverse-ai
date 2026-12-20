@@ -7,7 +7,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horrorverse.asset_pipeline import AssetPipelineError, _safe_child
+from horrorverse.asset_pipeline import AssetPipelineError, _safe_child, ensure_story_approved
 from horrorverse.ffmpeg import FFmpegRenderer, RenderResult, RenderScene
 from horrorverse.models import AssetRecord, SceneRecord
 from horrorverse.narration_assets import approved_narration_path
@@ -25,6 +25,7 @@ def build_social_teaser_timeline(
     """Select approved pre-payoff frames and cap the teaser at the requested duration."""
     if not 15 <= max_duration_seconds <= 60:
         raise ValueError("Social teaser duration must be between 15 and 60 seconds")
+    ensure_story_approved(db, project_id)
 
     payoff_scenes = {
         beat.payoff_scene for beat in story.narrative_quality.suspense_beats
