@@ -7,6 +7,7 @@ import pytest
 
 from horrorverse.audio import AudioSegment, mix_scene_audio
 from horrorverse.ffmpeg import FFmpegRenderer, RenderScene
+from horrorverse.fear_engine import FearBeat, FearType, VisualCue
 from horrorverse.multilingual import SubtitleCue, mux_bilingual_mp4, write_srt
 
 pytestmark = pytest.mark.skipif(
@@ -134,3 +135,35 @@ def test_scene_audio_mix_produces_playable_timed_track(tmp_path):
     metadata = _probe(output)
     assert 2.3 <= float(metadata["format"]["duration"]) <= 2.8
     assert any(stream["codec_type"] == "audio" for stream in metadata["streams"])
+
+
+
+def test_fear_beat_audio_ducking_produces_playable_episode(tmp_path):
+    image, soundtrack, _ = _make_fixture_media(tmp_path)
+    beat = FearBeat(
+        scene_number=1,
+        offset_seconds=0.3,
+        duration_seconds=0.2,
+        fear_type=FearType.SUDDEN_REVEAL,
+        intensity=5,
+        setup="The character hears a whisper from the empty corridor.",
+        visual_event="A silhouette is revealed behind the character.",
+        visual_cue=VisualCue.SHADOW_REVEAL,
+        audio_cue="cinematic_low_impact",
+        silence_before_seconds=0.1,
+        aftermath_seconds=0.2,
+    )
+    output = tmp_path / "fear-engine.mp4"
+    result = FFmpegRenderer().render(
+        [RenderScene(image, 1.0)],
+        output,
+        width=320,
+        height=240,
+        fps=12,
+        soundtrack=soundtrack,
+        crf=30,
+        fear_beats=[beat],
+    )
+    streams = _probe(output)["streams"]
+    assert 0.8 <= result.duration_seconds <= 1.3
+    assert any(stream["codec_type"] == "audio" for stream in streams)
