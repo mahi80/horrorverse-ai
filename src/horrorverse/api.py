@@ -133,6 +133,86 @@ def capabilities() -> dict:
     }
 
 
+@app.get("/api/v1/diagnostics/local-runtime")
+def local_runtime_diagnostics() -> dict:
+    """Report local provider readiness without downloading models or exposing paths."""
+    import shutil
+
+    ollama = {
+        "status": "offline",
+        "configured_model_available": False,
+        "cached_models": [],
+    }
+    try:
+        provider = OllamaStoryProvider(
+            model=settings.ollama_model,
+            base_url=settings.ollama_base_url,
+            timeout_seconds=5,
+        )
+        models = provider.list_models()
+        ollama.update(
+            status="ready" if settings.ollama_model in models else "model_missing",
+            configured_model_available=settings.ollama_model in models,
+            cached_models=models,
+        )
+    except OllamaError:
+        ollama["status"] = "offline"
+
+    comfyui = {
+        "status": "offline",
+        "workflow_configured": settings.comfyui_workflow_path is not None,
+        "workflow_file_exists": bool(
+            settings.comfyui_workflow_path
+            and settings.comfyui_workflow_path.expanduser().is_file()
+        ),
+    }
+    try:
+        if ComfyUIClient(settings.comfyui_base_url, timeout_seconds=3).health():
+            comfyui["status"] = "ready"
+    except (ComfyUIError, OSError, ValueError):
+        pass
+
+    piper = {
+        "status": "not_configured",
+        "executable_available": shutil.which(settings.piper_executable) is not None,
+        "voice_model_configured": settings.piper_model_path is not None,
+        "voice_model_files_available": False,
+    }
+    if settings.piper_model_path is not None:
+        try:
+            piper_provider = PiperTTSProvider(
+                settings.piper_model_path,
+                executable=settings.piper_executable,
+            )
+            piper["voice_model_files_available"] = (
+                settings.piper_model_path.expanduser().is_file()
+                and Path(f"{settings.piper_model_path}.json").is_file()
+            )
+            if piper_provider.available():
+                piper["status"] = "ready"
+            elif not piper["executable_available"]:
+                piper["status"] = "executable_missing"
+            else:
+                piper["status"] = "voice_model_missing"
+        except (OSError, ValueError):
+            piper["status"] = "configuration_invalid"
+
+    return {
+        "ollama": ollama,
+        "comfyui": comfyui,
+        "piper": piper,
+        "media_tools": {
+            "ffmpeg_available": shutil.which("ffmpeg") is not None,
+            "ffprobe_available": shutil.which("ffprobe") is not None,
+        },
+        "api_bind_host": settings.host,
+        "note": (
+            "Readiness checks only; no model downloads, inference, media generation, "
+            "or filesystem writes are performed."
+        ),
+    }
+
+
 @app.post("/api/v1/projects/preview")
 def preview_project(request: CreateProjectRequest) -> dict:
     """Validate project intent without invoking paid or GPU model workloads."""
