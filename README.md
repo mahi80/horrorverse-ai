@@ -2,64 +2,39 @@
 
 Local-first AI horror story production studio for complete YouTube horror films and promotional Instagram/Facebook Reels. Designed to start on a 12 GB NVIDIA GPU laptop.
 
-## Quick start — Ubuntu / WSL 2
+## One-command setup
 
-Clone once:
+Initial clone:
 
 ```bash
 git clone https://github.com/mahi80/horrorverse-ai.git
 cd horrorverse-ai
 ```
 
-For every later update, use:
+Every subsequent update and setup run:
 
 ```bash
-cd ~/horrorverse-ai && git pull
+cd ~/horrorverse-ai && git pull && chmod +x scripts/install-ubuntu.sh && ./scripts/install-ubuntu.sh
 ```
 
-Install system and Python dependencies:
+The Ubuntu installer installs PostgreSQL, FFmpeg and Python build tools; provisions a local `horrorverse` database and `horrorverse_app` role; generates a random local database password in a permission-restricted `.env`; installs the Python project and development dependencies; tests the database connection; and runs the test suite.
 
-```bash
-chmod +x scripts/install-ubuntu.sh
-./scripts/install-ubuntu.sh
-```
+The installer never prints the generated password. The `.env` file is ignored by Git and must never be committed. At the end, you can choose whether to commit and push the non-secret timestamped install log.
 
-The installer:
-- Installs PostgreSQL, FFmpeg, Git, Python venv/build tools and PostgreSQL headers using Ubuntu apt.
-- Starts PostgreSQL.
-- Creates `.venv` if needed.
-- Installs HORRORVERSE AI in editable mode with development tools.
-- Installs SQLAlchemy, Psycopg 3 and Alembic for PostgreSQL integration.
-- Runs a final environment check.
-
-It does not create a database, set passwords, overwrite your environment file, or install large GPU model packages automatically.
-
-## Run the app
-
-After installation:
+## Run the API
 
 ```bash
 source .venv/bin/activate
 uvicorn horrorverse.api:app --reload
 ```
 
-Open `http://127.0.0.1:8000/docs`.
-
-## Verify your machine
-
-```bash
-./scripts/ubuntu-system-check.sh
-```
-
-Publish a timestamped diagnostic report to GitHub only after reviewing and confirming:
-
-```bash
-./scripts/ubuntu-system-check.sh --publish
-```
+- API docs: http://127.0.0.1:8000/docs
+- API health: http://127.0.0.1:8000/health
+- PostgreSQL connection health: http://127.0.0.1:8000/health/database
 
 ## GPU models
 
-The installer intentionally does not install PyTorch / Diffusers automatically. GPU wheels are large and the correct CUDA build should be selected after verifying your NVIDIA driver and CUDA compatibility. See `docs/ubuntu-setup.md`.
+The installer deliberately does not install PyTorch / Diffusers or download model weights. GPU packages are large and CUDA wheel compatibility must be selected for the current NVIDIA driver. See `docs/ubuntu-setup.md`.
 
 ## Development
 
