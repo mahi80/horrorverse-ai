@@ -31,19 +31,19 @@ def _safe_child(root: Path, relative: str) -> Path:
 
 def ensure_story_approved(db: Session, project_id: int) -> None:
     """Require explicit approval when a generated story package is present."""
-    story_assets = list(
-        db.scalars(
-            select(AssetRecord).where(
-                AssetRecord.project_id == project_id,
-                AssetRecord.asset_type == "story_package",
-            )
-        ).all()
+    latest_story = db.scalar(
+        select(AssetRecord)
+        .where(
+            AssetRecord.project_id == project_id,
+            AssetRecord.asset_type == "story_package",
+        )
+        .order_by(AssetRecord.id.desc())
+        .limit(1)
     )
-    if story_assets and not any(
-        asset.metadata_json.get("review_status") == "approved"
-        for asset in story_assets
-    ):
-        raise AssetPipelineError("Story package must be approved before visual production")
+    if latest_story and latest_story.metadata_json.get("review_status") != "approved":
+        raise AssetPipelineError(
+            "Latest story package must be approved before visual production"
+        )
 
 
 def import_comfyui_image(
