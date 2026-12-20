@@ -20,7 +20,11 @@ from horrorverse.comfyui import ComfyUIClient, ComfyUIError
 from horrorverse.config import settings
 from horrorverse.database import check_database_connection, get_db
 from horrorverse.fear_engine import MobilePlaybackControls, mobile_playback_config
-from horrorverse.fear_visuals import FearVisualError, FearVisualGenerator
+from horrorverse.fear_visuals import (
+    FearVisualError,
+    FearVisualGenerator,
+    default_scene_visual_beat,
+)
 from horrorverse.ffmpeg import FFmpegRenderer, RenderError
 from horrorverse.models import AssetRecord, ProjectRecord
 from horrorverse.narration import NarrationError, render_story_narration
@@ -350,9 +354,7 @@ def generate_scene_visual(project_id: int, scene_id: int, db: DbSession):
     fear_beat = next(
         (beat for beat in story.fear_profile.beats if beat.scene_number == story_scene.scene_number),
         None,
-    )
-    if fear_beat is None:
-        raise HTTPException(status_code=409, detail="This scene has no planned Fear Engine visual beat")
+    ) or default_scene_visual_beat(story_scene)
     try:
         prompt_id = FearVisualGenerator(
             ComfyUIClient(base_url=settings.comfyui_base_url)
