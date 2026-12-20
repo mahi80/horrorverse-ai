@@ -500,7 +500,7 @@ def test_comfyui_visual_generation_and_import_require_story_approval(
     assert imported.json()["metadata_json"]["review_status"] == "pending"
 
 
-def test_project_export_route_serves_only_known_local_files(tmp_path, monkeypatch):
+def test_project_export_route_serves_only_known_local_files(client, tmp_path, monkeypatch):
     project = client.post(
         "/api/v1/projects",
         json={
