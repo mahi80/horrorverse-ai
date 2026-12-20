@@ -12,6 +12,7 @@ from horrorverse.fear_visuals import (
     FearVisualError,
     FearVisualGenerator,
     build_fear_visual_prompt,
+    default_scene_visual_beat,
     prepare_fear_workflow,
 )
 from horrorverse.story import StoryCharacter, StoryScene
@@ -114,3 +115,14 @@ def test_generator_result_extracts_comfyui_image_references():
         "subfolder": "horrorverse",
         "type": "output",
     }]
+
+
+
+def test_default_scene_visual_beat_uses_restrained_psychological_direction():
+    _, scene, _ = _inputs()
+    beat = default_scene_visual_beat(scene)
+    assert beat.scene_number == scene.scene_number
+    assert beat.fear_type == FearType.PSYCHOLOGICAL
+    assert beat.intensity == 3
+    assert beat.visual_cue == VisualCue.HOLD_ON_EMPTY_FRAME
+    assert beat.requires_human_approval is True
