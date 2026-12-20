@@ -330,32 +330,42 @@ def import_comfyui_asset(
 def generate_scene_visual(project_id: int, scene_id: int, db: DbSession):
     """Queue a continuity-aware Fear Engine still image in local ComfyUI."""
     project = _require_project(db, project_id)
-    ensure_story_approved(db, project_id)
     if settings.comfyui_workflow_path is None:
         raise HTTPException(
             status_code=503,
             detail="Configure COMFYUI_WORKFLOW_PATH with an exported API-format workflow",
         )
-    stored = get_project_story_package(
-        db, project_id=project_id, asset_root=settings.output_dir
-    )
-    if stored is None:
-        raise HTTPException(status_code=409, detail="Generate and approve a story package first")
-    story, _asset = stored
-    scene_record = repository.get_scene(db, project_id, scene_id)
-    if scene_record is None:
-        raise HTTPException(status_code=404, detail="Scene not found")
-    story_scene = next(
-        (scene for scene in story.scenes if scene.scene_number == scene_record.sequence_number),
-        None,
-    )
-    if story_scene is None:
-        raise HTTPException(status_code=409, detail="Saved scene is not present in the story package")
-    fear_beat = next(
-        (beat for beat in story.fear_profile.beats if beat.scene_number == story_scene.scene_number),
-        None,
-    ) or default_scene_visual_beat(story_scene)
     try:
+        ensure_story_approved(db, project_id)
+        stored = get_project_story_package(
+            db, project_id=project_id, asset_root=settings.output_dir
+        )
+        if stored is None:
+            raise HTTPException(
+                status_code=409, detail="Generate and approve a story package first"
+            )
+        story, _asset = stored
+        scene_record = repository.get_scene(db, project_id, scene_id)
+        if scene_record is None:
+            raise HTTPException(status_code=404, detail="Scene not found")
+        story_scene = next(
+            (
+                scene for scene in story.scenes
+                if scene.scene_number == scene_record.sequence_number
+            ),
+            None,
+        )
+        if story_scene is None:
+            raise HTTPException(
+                status_code=409, detail="Saved scene is not present in the story package"
+            )
+        fear_beat = next(
+            (
+                beat for beat in story.fear_profile.beats
+                if beat.scene_number == story_scene.scene_number
+            ),
+            None,
+        ) or default_scene_visual_beat(story_scene)
         prompt_id = FearVisualGenerator(
             ComfyUIClient(base_url=settings.comfyui_base_url)
         ).submit(
@@ -365,9 +375,16 @@ def generate_scene_visual(project_id: int, scene_id: int, db: DbSession):
             story.characters,
             visual_style=project.visual_style,
         )
-    except (FearVisualError, ComfyUIError, FileNotFoundError, ValueError) as exc:
+    except HTTPException:
+        raise
+    except (AssetPipelineError, FearVisualError, ComfyUIError, FileNotFoundError, ValueError) as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-    return {"status": "queued", "project_id": project_id, "scene_id": scene_id, "prompt_id": prompt_id}
+    return {
+        "status": "queued",
+        "project_id": project_id,
+        "scene_id": scene_id,
+        "prompt_id": prompt_id,
+    }
 
 
 @app.post(
@@ -380,8 +397,8 @@ def import_finished_fear_visual(
 ):
     """Import the first completed ComfyUI image as a pending-review project asset."""
     _require_project(db, project_id)
-    ensure_story_approved(db, project_id)
     try:
+        ensure_story_approved(db, project_id)
         result = FearVisualGenerator(
             ComfyUIClient(base_url=settings.comfyui_base_url)
         ).result(prompt_id)
@@ -398,7 +415,13 @@ def import_finished_fear_visual(
             prompt_id=prompt_id,
             comfyui_output_dir=settings.comfyui_output_dir,
             asset_root=settings.output_dir,
-            generation_metadata={"workflow": settings.comfyui_workflow_path.name if settings.comfyui_workflow_path else None},
+            generation_metadata={
+                "workflow": (
+                    settings.comfyui_workflow_path.name
+                    if settings.comfyui_workflow_path
+                    else None
+                )
+            },
         )
     except HTTPException:
         raise
