@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from horrorverse.asset_pipeline import AssetPipelineError, _safe_child
 from horrorverse.ffmpeg import FFmpegRenderer, RenderResult, RenderScene
 from horrorverse.models import AssetRecord, SceneRecord
+from horrorverse.multilingual import SubtitleCue, write_srt
 from horrorverse.story import StoryPackage
 
 
@@ -107,6 +108,7 @@ def render_social_teaser(
     max_duration_seconds: int = 30,
     fps: int = 30,
     renderer: FFmpegRenderer | None = None,
+    subtitle_path: Path | None = None,
 ) -> RenderResult:
     """Render a 9:16 teaser without including mapped suspense payoff scenes."""
     timeline = build_social_teaser_timeline(
@@ -117,5 +119,5 @@ def render_social_teaser(
         max_duration_seconds=max_duration_seconds,
     )
     return (renderer or FFmpegRenderer()).render_vertical_teaser(
-        timeline, output_path, fps=fps
+        timeline, output_path, fps=fps, subtitle_path=subtitle_path
     )
