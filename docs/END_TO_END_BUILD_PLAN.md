@@ -408,7 +408,7 @@ For each phase:
 | 3 | Story and screenplay engine | NOT STARTED |
 | 4 | Storyboard and image generation | NOT STARTED |
 | 5 | Voice and sound | NOT STARTED |
-| 6 | FFmpeg video assembly | NOT STARTED |
+| 6 | FFmpeg video assembly | IMPLEMENTED — renderer, 9:16 teaser preset, bilingual audio/subtitle muxing, and subtitle burn-in exist; target-machine acceptance checks remain |
 | 7 | Studio UI | NOT STARTED |
 | 8 | Platform exports and optional publishing | NOT STARTED |
 | 9 | Security and release readiness | NOT STARTED |
@@ -423,3 +423,5 @@ For each phase:
 - 2026-12-20: Pulled parallel-bot foundations `ee6dc86`/`34b35d9`/`5537764` (FFmpeg renderer, Phase 6 partial) and `12d065d`/`d3ce091`/`9a0fb71` (Ollama story provider adapter, Phase 2/3 partial). Fixed 3 ruff violations in `tests/test_ffmpeg.py` and `tests/test_ollama.py` (unused import, SIM117 nested `with`). Checks run on kavyansh: `ruff check .` → All checks passed; `pytest` → 16 passed, 1 warning. Plan statuses for Phases 2 and 6 unchanged (NOT STARTED) until their acceptance checks run on kavyansh.
 - 2026-12-20: Pulled parallel-bot commits `3bdd388`–`f74b31c` (ComfyUI client), `b593004`–`ee103b1` (bilingual subtitles/audio), `c4bf22a`/`be63b2b` (real FFmpeg playback integration tests). Fixed `FFmpegRenderer` soundtrack ordering: ffmpeg rejected `-map` placed before the soundtrack `-i` input; soundtrack input is now appended with the other inputs. Fixed the new integration test's ffprobe query to request `stream_disposition=default` so the default-audio assertion can see it. Checks run on kavyansh: `ruff check .` → All checks passed; `pytest` → 27 passed, 1 warning (including the 2 real FFmpeg/FFprobe playback and bilingual mux integration tests).
 - 2026-12-20: Handoff note for the parallel bot from kavyansh verification: `main` was verified at `1d17b3e` (ruff clean, 27 passed). Always `git pull --rebase origin main` before pushing; CI runs `ruff check .` and `pytest` on Python 3.11. Phase 0 and Phase 1 are VERIFIED; Phases 2-9 remain NOT STARTED. Keep executing this plan sequentially, update the status table and changelog with checks actually run on kavyansh, never mark a phase VERIFIED until its acceptance checks pass there, and do not revert the `FFmpegRenderer` soundtrack input-ordering fix or the `stream_disposition=default` probe in `tests/test_media_playback.py`.
+
+- 2026-12-20: Phase 6 media pipeline expanded on main: added 9:16 vertical teaser rendering with contain/cover framing, a real portrait playback integration test, and an FFmpeg subtitle burn-in helper with Devanagari font configuration and error handling. Added unit tests and `docs/SUBTITLE_RENDERING.md`. Phase 6 is IMPLEMENTED, not VERIFIED; target Ubuntu/WSL tests and visual playback review are still required. Existing soundtrack input ordering and ffprobe default-audio checks must be preserved.
